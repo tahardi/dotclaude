@@ -30,8 +30,12 @@ REQUIRED = ("severity", "identity", "line", "sources", "title", *PROSE, "chips",
 LIKELIHOODS = ("likely", "possible", "unlikely")
 FIX_SIZES = ("small", "medium", "large")
 DECISIONS = ("fix-now", "fix-later", "accept-risk", "not-real")
+JUDGED = ("severity", "title", "headline", "what", "how", "impact", "defense", "chips", "visual")
 MAP_GONE = "visual.map is no longer accepted"
-USAGE = "usage: findings.py write KEY --head SHA [--base SHA] | read KEY | applied KEY ID [--commit SHA] [--card KEY]"
+USAGE = (
+    "usage: findings.py write KEY --head SHA [--base SHA] | read KEY | pending KEY | "
+    "applied KEY ID [--commit SHA] [--card KEY]"
+)
 
 
 def findings_path(key: str) -> Path:
@@ -64,6 +68,12 @@ def read_decisions(key: str) -> list:
     return data
 
 
+def fingerprint(finding: dict) -> str:
+    judged = {name: finding.get(name) for name in JUDGED}
+    canonical = json.dumps(judged, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
 def trusted_decision(finding: dict, stored: list) -> dict:
     record = next(
         (
@@ -72,6 +82,7 @@ def trusted_decision(finding: dict, stored: list) -> dict:
             if isinstance(record, dict)
             and record.get("id") == finding["id"]
             and record.get("identity") == finding["identity"]
+            and record.get("fingerprint") == fingerprint(finding)
         ),
         {},
     )
@@ -385,14 +396,21 @@ def save(path: Path, data: dict) -> None:
         temp.unlink(missing_ok=True)
 
 
-def read(key: str) -> list:
+def trusted_findings(key: str) -> list:
     existing = read_existing(findings_path(key))
-    found = existing["findings"] if existing else []
+    return trusted_decisions(existing, read_decisions(key))["findings"] if existing else []
+
+
+def read(key: str) -> list:
     return [
         {**finding, "severity": finding.get("severityOverride") or finding.get("severity")}
-        for finding in found
+        for finding in trusted_findings(key)
         if finding["decision"] is not None and finding["applied"] is None
     ]
+
+
+def pending(key: str) -> int:
+    return sum(1 for finding in trusted_findings(key) if finding["decision"] is None)
 
 
 def mark_applied(key: str, finding_id: str, commit: str | None, card: str | None, at: str) -> None:
@@ -447,6 +465,8 @@ def run(args: list) -> object:
         return run_write(args)
     if len(args) == 2 and args[0] == "read" and KEY.match(args[1]):
         return read(args[1])
+    if len(args) == 2 and args[0] == "pending" and KEY.match(args[1]):
+        return pending(args[1])
     if len(args) >= 3 and args[0] == "applied" and KEY.match(args[1]):
         flags = applied_flags(args[3:])
         mark_applied(args[1], args[2], flags.get("--commit"), flags.get("--card"), now())

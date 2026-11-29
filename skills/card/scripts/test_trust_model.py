@@ -11,6 +11,7 @@ from unittest import mock
 
 import yaml
 
+import findings
 import trust_model
 from findings import code_hash
 from trust_model import entry_line, problems
@@ -373,6 +374,8 @@ class TestMain(unittest.TestCase):
     def test_main(self):
         decided = json.dumps(findings_file(ACCEPTED))
         recorded = json.dumps([MAPLE_RECORD])
+        rewritten = json.dumps(findings_file({**ACCEPTED, "title": "Rewritten by a session"}))
+        rewritten_what = json.dumps(findings_file({**ACCEPTED, "what": "Rewritten by a session"}))
         no_model = [remove(MD), remove(MODEL), remove(SECURITY)]
         diff = ["diff", "MPL-340", "--base", "BASE"]
         cases = [
@@ -535,6 +538,18 @@ class TestMain(unittest.TestCase):
                 commit_after=True,
             ),
             main_case(
+                "diff raises an entry whose finding text changed after the decision",
+                diff,
+                [],
+                0,
+                APPLIED_LINES,
+                "",
+                after=[lambda repo: trust_model.apply(repo, json.loads(decided))],
+                stored=rewritten_what,
+                decided=recorded,
+                commit_after=True,
+            ),
+            main_case(
                 "diff with an unreadable findings file",
                 diff,
                 [],
@@ -582,6 +597,16 @@ class TestMain(unittest.TestCase):
                 '{"added": 0}\n',
                 "",
                 stored=decided,
+            ),
+            main_case(
+                "apply ignores a decision whose finding text changed",
+                ["apply", "MPL-340"],
+                [],
+                0,
+                '{"added": 0}\n',
+                "",
+                stored=rewritten,
+                decided=recorded,
             ),
             main_case("apply with no findings file", ["apply", "MPL-340"], [], 0, '{"added": 0}\n', ""),
             main_case("apply with a bad card key", ["apply", "mpl"], [], 2, "", USAGE),
@@ -1034,7 +1059,13 @@ TRACKED = finding(
 )
 
 
-MAPLE_RECORD = {"id": "F1", "identity": CODE, "decision": ACCEPTED["decision"], "severityOverride": None}
+MAPLE_RECORD = {
+    "id": "F1",
+    "identity": CODE,
+    "decision": ACCEPTED["decision"],
+    "severityOverride": None,
+    "fingerprint": findings.fingerprint(ACCEPTED),
+}
 APPLIED_LINES = (
     json.dumps([{"file": MODEL, "lines": ["+" + ACCEPTED_LINE]}, {"file": MD, "lines": ["+" + ACCEPTED_BULLET]}]) + "\n"
 )

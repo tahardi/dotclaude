@@ -27,7 +27,10 @@ FIX_NOW = {"kind": "fix-now", "reason": None, "decidedAt": EARLIER}
 APPLIED = {"at": EARLIER, "commit": "c" * 40, "cardKey": None}
 LESSON = {"note": "Learning/Security/command-injection.md", "mode": "later", "at": EARLIER}
 RESUME = {"round": 1, "sentAt": EARLIER}
-USAGE = "usage: findings.py write KEY --head SHA [--base SHA] | read KEY | applied KEY ID [--commit SHA] [--card KEY]\n"
+USAGE = (
+    "usage: findings.py write KEY --head SHA [--base SHA] | read KEY | pending KEY | "
+    "applied KEY ID [--commit SHA] [--card KEY]\n"
+)
 TEMPLATES = Path(__file__).parent.parent / "trust-model"
 MODEL = ".maple/trust-model.yaml"
 SECURITY = ".maple/security.yaml"
@@ -1029,18 +1032,21 @@ class TestMain(unittest.TestCase):
                         self.assertIsNone(warning)
 
 
-def run_main(args, existing):
+def run_main(args, existing, decisions=None):
     stdout = io.StringIO()
     stderr = io.StringIO()
     code = 0
-    with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, {"MAPLE_FINDINGS_DIR": folder}):
+    with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryDirectory() as decisions_folder:
+        environ = {"MAPLE_FINDINGS_DIR": folder, "MAPLE_DECISIONS_DIR": decisions_folder}
+        if decisions is not None:
+            Path(decisions_folder, f"{KEY}.json").write_text(json.dumps(decisions))
         path = os.path.join(folder, f"{KEY}.json")
         if existing is not None:
             with open(path, "w") as handle:
                 handle.write(existing if isinstance(existing, str) else json.dumps(existing))
-        with mock.patch.object(sys, "argv", ["findings.py", *args]), mock.patch.object(
-            findings, "now", return_value=NOW
-        ):
+        with mock.patch.dict(os.environ, environ), mock.patch.object(
+            sys, "argv", ["findings.py", *args]
+        ), mock.patch.object(findings, "now", return_value=NOW):
             with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
                 try:
                     findings.main()
@@ -1055,43 +1061,60 @@ def run_main(args, existing):
     return code, stdout.getvalue(), stderr.getvalue(), saved, leftovers
 
 
+def record(finding):
+    return {
+        "id": finding["id"],
+        "identity": finding["identity"],
+        "decision": finding["decision"],
+        "severityOverride": finding["severityOverride"],
+        "fingerprint": findings.fingerprint(finding),
+    }
+
+
 class TestRead(unittest.TestCase):
     def test_read(self):
         fix_later = {"kind": "fix-later", "reason": None, "decidedAt": EARLIER}
+        overridden = stored("F1", decision=DECIDED, severityOverride="medium", lesson=LESSON)
+        lowered = stored("F1", decision=FIX_NOW, severityOverride="low")
+        applied = stored("F2", decision=FIX_NOW, applied=APPLIED)
+        later = other_stored("F3", decision=fix_later)
         cases = [
-            ("missing file prints an empty list", None, []),
-            ("file with no findings prints an empty list", file(1, []), []),
+            ("missing file prints an empty list", None, [], []),
+            ("file with no findings prints an empty list", file(1, []), [], []),
             (
                 "lists decided unapplied findings only",
-                file(
-                    2,
-                    [
-                        stored("F1"),
-                        stored("F2", decision=FIX_NOW, applied=APPLIED),
-                        other_stored("F3", decision=fix_later),
-                    ],
-                ),
-                [other_stored("F3", decision=fix_later)],
+                file(2, [stored("F1"), applied, later]),
+                [record(applied), record(later)],
+                [later],
             ),
             (
                 "override replaces the severity",
-                file(1, [stored("F1", decision=DECIDED, severityOverride="medium", lesson=LESSON)]),
-                [stored("F1", decision=DECIDED, severity="medium", severityOverride="medium", lesson=LESSON)],
+                file(1, [overridden]),
+                [record(overridden)],
+                [{**overridden, "severity": "medium"}],
             ),
             (
                 "override can lower to low",
-                file(1, [stored("F1", decision=FIX_NOW, severityOverride="low")]),
-                [stored("F1", decision=FIX_NOW, severity="low", severityOverride="low")],
+                file(1, [lowered]),
+                [record(lowered)],
+                [{**lowered, "severity": "low"}],
+            ),
+            ("a decision only in the findings file is not listed", file(1, [later]), [], []),
+            (
+                "a decision whose finding text changed is not listed",
+                file(1, [{**later, "title": "Rewritten by a session"}]),
+                [record(later)],
+                [],
             ),
         ]
 
-        for name, existing, want in cases:
+        for name, existing, decisions, want in cases:
             with self.subTest(name):
                 # given
                 args = ["read", KEY]
 
                 # when
-                code, stdout, stderr, _, _ = run_main(args, existing)
+                code, stdout, stderr, _, _ = run_main(args, existing, decisions)
 
                 # then
                 self.assertEqual((code, stderr), (0, ""))
@@ -1116,6 +1139,50 @@ class TestRead(unittest.TestCase):
 
                 # then
                 self.assertEqual((code, stdout, stderr), (want_code, "", want_stderr))
+
+
+class TestPending(unittest.TestCase):
+    def test_pending(self):
+        later = other_stored("F3", decision={"kind": "fix-later", "reason": None, "decidedAt": EARLIER})
+        cases = [
+            ("missing file has none pending", None, [], 0),
+            ("an undecided finding is pending", file(1, [stored("F1")]), [], 1),
+            ("a trusted decision is not pending", file(1, [stored("F1"), later]), [record(later)], 1),
+            ("a decision only in the findings file is pending", file(1, [later]), [], 1),
+            (
+                "a decision whose finding text changed is pending",
+                file(1, [{**later, "title": "Rewritten by a session"}]),
+                [record(later)],
+                1,
+            ),
+        ]
+        errors = [
+            ("a bad card key prints usage", ["pending", "mpl-1"]),
+            ("an extra argument prints usage", ["pending", KEY, "F1"]),
+        ]
+
+        for name, existing, decisions, want in cases:
+            with self.subTest(name):
+                # given
+                args = ["pending", KEY]
+
+                # when
+                code, stdout, stderr, _, _ = run_main(args, existing, decisions)
+
+                # then
+                self.assertEqual((code, stderr), (0, ""))
+                self.assertEqual(json.loads(stdout), want)
+
+        for name, args in errors:
+            with self.subTest(name):
+                # given
+                given = None
+
+                # when
+                code, stdout, stderr, _, _ = run_main(args, given)
+
+                # then
+                self.assertEqual((code, stdout, stderr), (2, "", USAGE))
 
 
 def stamp(commit, card):
@@ -1301,11 +1368,116 @@ def trusted_file(*found):
     return {"version": 1, "round": 1, "card": "MPL-1", "findings": list(found)}
 
 
+def maple_finding(**changes):
+    return {
+        "id": "F1",
+        "identity": {"kind": "code", "class": "command-injection", "file": "src/main/x.ts", "hash": "0123456789abcdef"},
+        "line": 42,
+        "severity": "high",
+        "sources": ["security-pass"],
+        "title": "Branch name reaches a shell",
+        "what": "A branch name is pasted into a command — café",
+        "how": "Anyone who can push a branch",
+        "impact": "Runs code",
+        "defense": "Quote it",
+        "chips": ["runs-code", "leaks-credentials"],
+        "visual": {
+            "path": [
+                {"actor": "a stranger", "step": "Names a branch.", "zone": "GitHub"},
+                {"actor": "Maple", "step": "Runs git.", "zone": "Maple app", "crosses": "the branch name"},
+            ],
+            "reach": {"now": ["Run any command."], "afterFix": []},
+        },
+        "applied": None,
+        "decision": None,
+        "severityOverride": None,
+        **changes,
+    }
+
+
+class TestFingerprint(unittest.TestCase):
+    def test_fingerprint(self):
+        decided = {"kind": "not-real", "reason": None, "decidedAt": "2026-11-16T12:00:00.000Z"}
+        changed = [
+            ("severity", "medium"),
+            ("title", "Other title"),
+            ("headline", "Anyone can run commands."),
+            ("what", "other"),
+            ("how", "other"),
+            ("impact", "other"),
+            ("defense", "other"),
+            ("chips", ["runs-code"]),
+            ("visual", {"reach": {"now": ["Nothing."], "afterFix": []}}),
+        ]
+        ignored = [
+            ("id", "F9"),
+            ("line", 7),
+            ("sources", ["agent-review"]),
+            ("recommend", {"decision": "fix-now", "why": "easy"}),
+            ("applied", {"at": "2026-11-16T12:00:00.000Z", "commit": "abc1234", "cardKey": None}),
+            ("decision", decided),
+            ("severityOverride", "low"),
+            ("identity", {"kind": "dependency", "advisory": "GHSA-1", "package": "lodash"}),
+            ("attacker", "anyone who can open a PR"),
+            ("likelihood", "likely"),
+            ("fixSize", "large"),
+            ("lesson", {"note": "Quote branch names.", "mode": "now", "at": "2026-11-16T12:00:00.000Z"}),
+        ]
+        before = findings.fingerprint(maple_finding())
+        cases = [
+            ("the same judged fields give the same 64-character hex", maple_finding(), True),
+            *[(f"changes when {name} changes", maple_finding(**{name: value}), False) for name, value in changed],
+            *[(f"ignores {name}", maple_finding(**{name: value}), True) for name, value in ignored],
+            ("a missing headline hashes like a null headline", maple_finding(headline=None), True),
+        ]
+
+        for name, given, same in cases:
+            with self.subTest(name):
+                # given
+                finding = json.loads(json.dumps(given))
+
+                # when
+                got = findings.fingerprint(finding)
+
+                # then
+                self.assertRegex(got, r"\A[0-9a-f]{64}\Z")
+                self.assertEqual(got == before, same)
+
+        with self.subTest("matches Maple"):
+            # given
+            finding = maple_finding()
+
+            # when
+            got = findings.fingerprint(finding)
+
+            # then
+            self.assertEqual(got, "fb13a7b295f1ffaefc13101f7f5ff04e16c8d0bc75f5d53b5382585bcbe817bf")
+
+
 class TestTrustedDecisions(unittest.TestCase):
     def test_trusted_decisions(self):
-        record = {"id": "F1", "identity": TRUSTED_IDENTITY, "decision": TRUSTED_DECISION, "severityOverride": "low"}
+        record = {
+            "id": "F1",
+            "identity": TRUSTED_IDENTITY,
+            "decision": TRUSTED_DECISION,
+            "severityOverride": "low",
+            "fingerprint": findings.fingerprint(trusted_finding()),
+        }
+        no_fingerprint = {key: value for key, value in record.items() if key != "fingerprint"}
         other_identity = {**TRUSTED_IDENTITY, "hash": "fedcba9876543210"}
         cases = [
+            (
+                "a record whose finding text changed is ignored",
+                trusted_file(trusted_finding(title="Rewritten by a session")),
+                [record],
+                trusted_file(trusted_finding(title="Rewritten by a session")),
+            ),
+            (
+                "a record with no fingerprint is ignored",
+                trusted_file(trusted_finding()),
+                [no_fingerprint],
+                trusted_file(trusted_finding()),
+            ),
             (
                 "a matching record supplies the decision and override",
                 trusted_file(trusted_finding()),

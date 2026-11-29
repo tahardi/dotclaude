@@ -38,7 +38,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "printf '{\"tabId\":\"%s\",\"event\":\"UserPromptSubmit\",\"notificationType\":null}\\n' \"$MAPLE_TAB_ID\" >> '/home/dev/.xena/hooks.jsonl'"
+            "command": "jq -c --arg tabId \"$MAPLE_TAB_ID\" --arg event UserPromptSubmit '{tabId:$tabId,event:$event,notificationType:((.notification_type|strings)//null),backgroundTasks:[(.background_tasks//[])[].type|strings],crons:((.session_crons//[])|length),sessionId:((.session_id|strings)//null),source:((.source|strings)//null)}' >> \"${MAPLE_HOOKS_FILE:-/dev/null}\""
           }
         ]
       }
@@ -48,7 +48,17 @@
         "hooks": [
           {
             "type": "command",
-            "command": "printf '{\"tabId\":\"%s\",\"event\":\"Stop\",\"notificationType\":null}\\n' \"$MAPLE_TAB_ID\" >> '/home/dev/.xena/hooks.jsonl'"
+            "command": "jq -c --arg tabId \"$MAPLE_TAB_ID\" --arg event Stop '{tabId:$tabId,event:$event,notificationType:((.notification_type|strings)//null),backgroundTasks:[(.background_tasks//[])[].type|strings],crons:((.session_crons//[])|length),sessionId:((.session_id|strings)//null),source:((.source|strings)//null)}' >> \"${MAPLE_HOOKS_FILE:-/dev/null}\""
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -c --arg tabId \"$MAPLE_TAB_ID\" --arg event SessionStart '{tabId:$tabId,event:$event,notificationType:((.notification_type|strings)//null),backgroundTasks:[(.background_tasks//[])[].type|strings],crons:((.session_crons//[])|length),sessionId:((.session_id|strings)//null),source:((.source|strings)//null)}' >> \"${MAPLE_HOOKS_FILE:-/dev/null}\""
           }
         ]
       }
@@ -59,7 +69,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "printf '{\"tabId\":\"%s\",\"event\":\"Notification\",\"notificationType\":\"permission_prompt\"}\\n' \"$MAPLE_TAB_ID\" >> '/home/dev/.xena/hooks.jsonl'"
+            "command": "jq -c --arg tabId \"$MAPLE_TAB_ID\" --arg event Notification '{tabId:$tabId,event:$event,notificationType:((.notification_type|strings)//null),backgroundTasks:[(.background_tasks//[])[].type|strings],crons:((.session_crons//[])|length),sessionId:((.session_id|strings)//null),source:((.source|strings)//null)}' >> \"${MAPLE_HOOKS_FILE:-/dev/null}\""
           }
         ]
       }

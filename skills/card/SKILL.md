@@ -416,8 +416,9 @@ commit. The card's findings file is `<KEY>.json` in `$MAPLE_FINDINGS_DIR` (defau
 Run this when `/card KEY` is run on a card that is `In Review`, and once at the end of step 16. First get `<number>`
 with "Finding a card's PR". If its `state` is `MERGED`, run "Finishing a Merged Card" and stop. If it is `CLOSED`, tell
 the user the PR was closed without merging, and stop. Then work in the card's existing worktree. If it is gone,
-recreate it from the PR branch with `git worktree add <path> <branch>`. Count the findings
-`python3 ~/.claude/skills/card/scripts/findings.py read KEY` prints, as decisions waiting, and never apply them here.
+recreate it from the PR branch with `git worktree add <path> <branch>`. Run
+`python3 ~/.claude/skills/card/scripts/findings.py read KEY` and count the findings it prints. These are decisions
+waiting for Apply decisions in Maple. Never apply them here.
 
 1. **Gather the PR's comments.** Run `gh api user --jq .login` to get the user's login. Only comments by that login
    count; ignore everyone else, including bots. Collect:
@@ -448,7 +449,8 @@ recreate it from the PR branch with `git worktree add <path> <branch>`. Count th
      comment starting with `**Claude:**` that lists each point and what changed.
    - Watch CI as in step 12, then comment on the card with a short summary of the changes.
    - If any fix was pushed, run "Security Pass" again before reporting.
-   - Report the changes and the CI result to the user, and the decisions waiting as in step 5, and stop. The user approves on a later `/card KEY`.
+   - Report the changes, the CI result, and the decisions waiting as in step 5 to the user, and stop. The user
+     approves on a later `/card KEY`.
 4. **If there is an approval and no open feedback,** merge:
    - Run `gh pr view <number> --json mergeable,mergeStateStatus`. If `mergeable` is `CONFLICTING` or
      `mergeStateStatus` is `BEHIND`, run "Sync with Main". If it merged cleanly and CI passes, keep going. If you had to
@@ -468,8 +470,8 @@ recreate it from the PR branch with `git worktree add <path> <branch>`. Count th
    - Run `jira.py transition KEY "Done"`, then `jira.py comment KEY "Merged: <PR url>"`.
    - Apply the PR's "Card impacts" as in "Applying Card Impacts", unless the section says "None".
    - Move the card's test cards to `Done` as in "Closing Test Cards".
-   - Report the merge, the cleanup, the card status, the applied impacts (with any new card keys), and the test cards
-     moved to `Done` to the user.
+   - Report the merge, the cleanup, the card status, the applied impacts (with any new card keys), the test cards
+     moved to `Done`, and the decisions waiting as in step 5 to the user.
 5. **If there is neither,** run "Sync with Main". If the branch was already up to date, tell the user the PR is
    waiting for review, and stop. Otherwise report the sync and the CI result, and stop. In either report, when the
    count of decisions waiting is above 0, add "N decisions wait for Apply decisions in Maple", or "1 decision waits

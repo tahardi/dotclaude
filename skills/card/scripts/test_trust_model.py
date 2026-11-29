@@ -375,6 +375,7 @@ class TestMain(unittest.TestCase):
         decided = json.dumps(findings_file(ACCEPTED))
         recorded = json.dumps([MAPLE_RECORD])
         rewritten = json.dumps(findings_file({**ACCEPTED, "title": "Rewritten by a session"}))
+        rewritten_what = json.dumps(findings_file({**ACCEPTED, "what": "Rewritten by a session"}))
         no_model = [remove(MD), remove(MODEL), remove(SECURITY)]
         diff = ["diff", "MPL-340", "--base", "BASE"]
         cases = [
@@ -534,6 +535,18 @@ class TestMain(unittest.TestCase):
                 "",
                 after=[lambda repo: trust_model.apply(repo, json.loads(decided))],
                 stored=decided,
+                commit_after=True,
+            ),
+            main_case(
+                "diff raises an entry whose finding text changed after the decision",
+                diff,
+                [],
+                0,
+                APPLIED_LINES,
+                "",
+                after=[lambda repo: trust_model.apply(repo, json.loads(decided))],
+                stored=rewritten_what,
+                decided=recorded,
                 commit_after=True,
             ),
             main_case(

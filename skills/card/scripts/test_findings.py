@@ -1120,6 +1120,28 @@ class TestRead(unittest.TestCase):
                 self.assertEqual((code, stderr), (0, ""))
                 self.assertEqual(json.loads(stdout), want)
 
+    def test_read_errors(self):
+        newer = {**file(1, []), "version": 2}
+        cases = [
+            ("damaged file", ["read", KEY], "{", 1, f"reading findings: {KEY}.json: not valid JSON\n"),
+            ("newer file", ["read", KEY], newer, 1, f"reading findings: {KEY}.json is from a newer version\n"),
+            ("bad card key", ["read", "mpl-1"], None, 2, USAGE),
+            ("extra argument", ["read", KEY, "F1"], None, 2, USAGE),
+        ]
+
+        for name, args, existing, want_code, want_stderr in cases:
+            with self.subTest(name):
+                # given
+                given = existing
+
+                # when
+                code, stdout, stderr, _, _ = run_main(args, given)
+
+                # then
+                self.assertEqual((code, stdout, stderr), (want_code, "", want_stderr))
+
+
+class TestPending(unittest.TestCase):
     def test_pending(self):
         later = other_stored("F3", decision={"kind": "fix-later", "reason": None, "decidedAt": EARLIER})
         cases = [
@@ -1134,6 +1156,10 @@ class TestRead(unittest.TestCase):
                 1,
             ),
         ]
+        errors = [
+            ("a bad card key prints usage", ["pending", "mpl-1"]),
+            ("an extra argument prints usage", ["pending", KEY, "F1"]),
+        ]
 
         for name, existing, decisions, want in cases:
             with self.subTest(name):
@@ -1147,27 +1173,16 @@ class TestRead(unittest.TestCase):
                 self.assertEqual((code, stderr), (0, ""))
                 self.assertEqual(json.loads(stdout), want)
 
-    def test_read_errors(self):
-        newer = {**file(1, []), "version": 2}
-        cases = [
-            ("damaged file", ["read", KEY], "{", 1, f"reading findings: {KEY}.json: not valid JSON\n"),
-            ("newer file", ["read", KEY], newer, 1, f"reading findings: {KEY}.json is from a newer version\n"),
-            ("bad card key", ["read", "mpl-1"], None, 2, USAGE),
-            ("extra argument", ["read", KEY, "F1"], None, 2, USAGE),
-            ("pending with a bad card key", ["pending", "mpl-1"], None, 2, USAGE),
-            ("pending with an extra argument", ["pending", KEY, "F1"], None, 2, USAGE),
-        ]
-
-        for name, args, existing, want_code, want_stderr in cases:
+        for name, args in errors:
             with self.subTest(name):
                 # given
-                given = existing
+                given = None
 
                 # when
                 code, stdout, stderr, _, _ = run_main(args, given)
 
                 # then
-                self.assertEqual((code, stdout, stderr), (want_code, "", want_stderr))
+                self.assertEqual((code, stdout, stderr), (2, "", USAGE))
 
 
 def stamp(commit, card):
@@ -1402,12 +1417,18 @@ class TestFingerprint(unittest.TestCase):
             ("applied", {"at": "2026-11-16T12:00:00.000Z", "commit": "abc1234", "cardKey": None}),
             ("decision", decided),
             ("severityOverride", "low"),
+            ("identity", {"kind": "dependency", "advisory": "GHSA-1", "package": "lodash"}),
+            ("attacker", "anyone who can open a PR"),
+            ("likelihood", "likely"),
+            ("fixSize", "large"),
+            ("lesson", {"note": "Quote branch names.", "mode": "now", "at": "2026-11-16T12:00:00.000Z"}),
         ]
         before = findings.fingerprint(maple_finding())
         cases = [
             ("the same judged fields give the same 64-character hex", maple_finding(), True),
             *[(f"changes when {name} changes", maple_finding(**{name: value}), False) for name, value in changed],
             *[(f"ignores {name}", maple_finding(**{name: value}), True) for name, value in ignored],
+            ("a missing headline hashes like a null headline", maple_finding(headline=None), True),
         ]
 
         for name, given, same in cases:

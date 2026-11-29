@@ -185,12 +185,12 @@ class TestVmSettings(unittest.TestCase):
             "writing hook events",
         )
 
-    def test_hook_commands_default_missing_and_mistyped_fields(self):
+    def test_hook_commands_default_empty_and_mistyped_simple_values(self):
         # given
         cases = [
             ("empty payload", {}),
             (
-                "mistyped fields",
+                "mistyped simple values",
                 {
                     "session_id": 1,
                     "background_tasks": [{"type": 2}],
@@ -200,26 +200,6 @@ class TestVmSettings(unittest.TestCase):
                 },
             ),
         ]
-
-        with tempfile.TemporaryDirectory() as dir:
-            path = os.path.join(dir, "hooks.jsonl")
-            env = {**os.environ, "MAPLE_TAB_ID": "tab-1", "MAPLE_HOOKS_FILE": path}
-
-            # when
-            for _, payload in cases:
-                subprocess.run(
-                    ["sh", "-c", hook_command("Stop")],
-                    input=json.dumps(payload),
-                    env=env,
-                    capture_output=True,
-                    text=True,
-                    check=True,
-                )
-
-            with open(path) as f:
-                lines = [json.loads(line) for line in f]
-
-        # then
         want = {
             "tabId": "tab-1",
             "event": "Stop",
@@ -229,7 +209,27 @@ class TestVmSettings(unittest.TestCase):
             "sessionId": None,
             "source": None,
         }
-        self.assertEqual(lines, [want for _ in cases], "defaulting missing and mistyped fields")
+
+        for name, payload in cases:
+            with self.subTest(name), tempfile.TemporaryDirectory() as dir:
+                path = os.path.join(dir, "hooks.jsonl")
+                env = {**os.environ, "MAPLE_TAB_ID": "tab-1", "MAPLE_HOOKS_FILE": path}
+
+                # when
+                subprocess.run(
+                    ["sh", "-c", hook_command("Stop")],
+                    input=json.dumps(payload),
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+
+                with open(path) as f:
+                    lines = [json.loads(line) for line in f]
+
+                # then
+                self.assertEqual(lines, [want], f"defaulting {name}")
 
     def test_hook_commands_write_nothing_without_the_events_file(self):
         # given

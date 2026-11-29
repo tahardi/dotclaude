@@ -107,6 +107,7 @@ class TestVmSettings(unittest.TestCase):
         ]:
             self.assertEqual(settings["env"][key], "1", key)
         self.assertEqual(settings["env"]["ENABLE_CLAUDEAI_MCP_SERVERS"], "false")
+        self.assertEqual(settings["env"]["MAPLE_HOOKS_FILE"], "/home/dev/.xena/hooks.jsonl", "unpinning the events file")
         for rule in deny:
             self.assertRegex(rule, r"^[A-Za-z]+\(.+\)$")
         for rule in [
@@ -179,6 +180,52 @@ class TestVmSettings(unittest.TestCase):
             ],
             "writing hook events",
         )
+
+    def test_hook_commands_default_missing_and_mistyped_fields(self):
+        # given
+        cases = [
+            ("empty payload", {}),
+            (
+                "mistyped fields",
+                {
+                    "session_id": 1,
+                    "background_tasks": [{"type": 2}],
+                    "session_crons": [],
+                    "notification_type": [],
+                    "source": {},
+                },
+            ),
+        ]
+
+        with tempfile.TemporaryDirectory() as dir:
+            path = os.path.join(dir, "hooks.jsonl")
+            env = {**os.environ, "MAPLE_TAB_ID": "tab-1", "MAPLE_HOOKS_FILE": path}
+
+            # when
+            for _, payload in cases:
+                subprocess.run(
+                    ["sh", "-c", hook_command("Stop")],
+                    input=json.dumps(payload),
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+
+            with open(path) as f:
+                lines = [json.loads(line) for line in f]
+
+        # then
+        want = {
+            "tabId": "tab-1",
+            "event": "Stop",
+            "notificationType": None,
+            "backgroundTasks": [],
+            "crons": 0,
+            "sessionId": None,
+            "source": None,
+        }
+        self.assertEqual(lines, [want for _ in cases], "defaulting missing and mistyped fields")
 
     def test_hook_commands_write_nothing_without_the_events_file(self):
         # given

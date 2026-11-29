@@ -107,7 +107,11 @@ class TestVmSettings(unittest.TestCase):
         ]:
             self.assertEqual(settings["env"][key], "1", key)
         self.assertEqual(settings["env"]["ENABLE_CLAUDEAI_MCP_SERVERS"], "false")
-        self.assertEqual(settings["env"]["MAPLE_HOOKS_FILE"], "/home/dev/.xena/hooks.jsonl", "unpinning the events file")
+        self.assertEqual(
+            settings["env"]["MAPLE_HOOKS_FILE"],
+            "/home/dev/.xena/hooks.jsonl",
+            "unpinning the events file",
+        )
         for rule in deny:
             self.assertRegex(rule, r"^[A-Za-z]+\(.+\)$")
         for rule in [

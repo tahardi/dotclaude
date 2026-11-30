@@ -81,7 +81,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/usr/bin/jq -e '(.tool_input.command // \"\") | test(\"\\\\bgit\\\\b[^;&|\\\\n]*\\\\bpush\\\\b[^;&|\\\\n]*\\\\s:\")' >/dev/null && { echo 'Blocked: deleting a remote branch with a \":branch\" refspec is not allowed in the VM.' >&2; exit 2; }; exit 0"
+            "command": "/usr/bin/jq -e '(.tool_input.command // \"\") | test(\"\\\\bgit\\\\b[^;&|\\\\n]*\\\\bpush\\\\b[^;&|\\\\n]*\\\\s[\\\"\\\\x27]?:\")' >/dev/null && { echo 'Blocked: deleting a remote branch with a \":branch\" refspec is not allowed in the VM.' >&2; exit 2; }; exit 0"
           }
         ]
       }

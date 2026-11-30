@@ -3,6 +3,7 @@ import json
 import os
 import posixpath
 import re
+import subprocess
 import tempfile
 import unittest
 
@@ -27,11 +28,19 @@ def read_plugins():
         return yaml.safe_load(f)["plugins"]
 
 
-def hook_command(event, notification_type):
+def hook_command(event):
     return (
-        "printf '{\"tabId\":\"%s\",\"event\":\"" + event + "\",\"notificationType\":" + notification_type + "}\\n' "
-        + "\"$MAPLE_TAB_ID\" >> '/home/dev/.xena/hooks.jsonl'"
+        '/usr/bin/jq -c --arg tabId "$MAPLE_TAB_ID" --arg event ' + event + " '{tabId:$tabId,event:$event,"
+        + "notificationType:((.notification_type|strings)//null),"
+        + "backgroundTasks:[(.background_tasks//[])[].type|strings],"
+        + "crons:((.session_crons//[])|length),"
+        + "sessionId:((.session_id|strings)//null),"
+        + "source:((.source|strings)//null)}' "
+        + '>> "${MAPLE_HOOKS_FILE:-/dev/null}"'
     )
+
+
+EVENTS = ["UserPromptSubmit", "Stop", "SessionStart", "Notification"]
 
 
 def reaches_xena(path):
@@ -98,6 +107,11 @@ class TestVmSettings(unittest.TestCase):
         ]:
             self.assertEqual(settings["env"][key], "1", key)
         self.assertEqual(settings["env"]["ENABLE_CLAUDEAI_MCP_SERVERS"], "false")
+        self.assertEqual(
+            settings["env"]["MAPLE_HOOKS_FILE"],
+            "/home/dev/.xena/hooks.jsonl",
+            "unpinning the events file",
+        )
         for rule in deny:
             self.assertRegex(rule, r"^[A-Za-z]+\(.+\)$")
         for rule in [
@@ -117,18 +131,119 @@ class TestVmSettings(unittest.TestCase):
         ]:
             self.assertIn(rule, deny)
         self.assertNotIn("Read(//home/dev/.config/xena/**)", deny)
-        self.assertEqual(set(hooks), {"UserPromptSubmit", "Stop", "Notification"})
+        self.assertEqual(set(hooks), {"UserPromptSubmit", "Stop", "SessionStart", "Notification"})
         self.assertEqual(hooks["Notification"][0]["matcher"], "permission_prompt")
-        for event, notification_type in [
-            ("UserPromptSubmit", "null"),
-            ("Stop", "null"),
-            ("Notification", '"permission_prompt"'),
-        ]:
+        for event in EVENTS:
             commands = [h["command"] for h in hooks[event][0]["hooks"]]
-            self.assertEqual(commands, [hook_command(event, notification_type)], event)
+            self.assertEqual(commands, [hook_command(event)], event)
         self.assertEqual(set(settings["enabledPlugins"]), {p["name"] for p in plugins})
         self.assertTrue(all(v is True for v in settings["enabledPlugins"].values()))
         self.assertEqual(marketplaces, {p["source"].removeprefix("github:") for p in plugins})
+
+    def test_hook_commands_append_events(self):
+        # given
+        payload = {
+            "session_id": "s1",
+            "background_tasks": [{"type": "shell"}],
+            "session_crons": [1],
+            "source": "resume",
+        }
+        notification = {**payload, "notification_type": "permission_prompt"}
+        hooks = read_json(VM_MANAGED)["hooks"]
+        runs = [
+            (h["command"], json.dumps(notification if event == "Notification" else payload))
+            for event in EVENTS
+            for h in hooks[event][0]["hooks"]
+        ]
+
+        with tempfile.TemporaryDirectory() as dir:
+            path = os.path.join(dir, "hooks.jsonl")
+            env = {**os.environ, "MAPLE_TAB_ID": "tab-1", "MAPLE_HOOKS_FILE": path}
+
+            # when
+            for command, stdin in runs:
+                subprocess.run(["sh", "-c", command], input=stdin, env=env, capture_output=True, text=True, check=True)
+
+            with open(path) as f:
+                lines = [json.loads(line) for line in f]
+
+        # then
+        self.assertEqual(
+            lines,
+            [
+                {
+                    "tabId": "tab-1",
+                    "event": event,
+                    "notificationType": "permission_prompt" if event == "Notification" else None,
+                    "backgroundTasks": ["shell"],
+                    "crons": 1,
+                    "sessionId": "s1",
+                    "source": "resume",
+                }
+                for event in EVENTS
+            ],
+            "writing hook events",
+        )
+
+    def test_hook_commands_default_empty_and_mistyped_simple_values(self):
+        # given
+        cases = [
+            ("empty payload", {}),
+            (
+                "mistyped simple values",
+                {
+                    "session_id": 1,
+                    "background_tasks": [{"type": 2}],
+                    "session_crons": [],
+                    "notification_type": [],
+                    "source": {},
+                },
+            ),
+        ]
+        want = {
+            "tabId": "tab-1",
+            "event": "Stop",
+            "notificationType": None,
+            "backgroundTasks": [],
+            "crons": 0,
+            "sessionId": None,
+            "source": None,
+        }
+
+        for name, payload in cases:
+            with self.subTest(name), tempfile.TemporaryDirectory() as dir:
+                path = os.path.join(dir, "hooks.jsonl")
+                env = {**os.environ, "MAPLE_TAB_ID": "tab-1", "MAPLE_HOOKS_FILE": path}
+
+                # when
+                subprocess.run(
+                    ["sh", "-c", hook_command("Stop")],
+                    input=json.dumps(payload),
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+
+                with open(path) as f:
+                    lines = [json.loads(line) for line in f]
+
+                # then
+                self.assertEqual(lines, [want], f"defaulting {name}")
+
+    def test_hook_commands_write_nothing_without_the_events_file(self):
+        # given
+        command = hook_command("Stop")
+        env = {k: v for k, v in os.environ.items() if k != "MAPLE_HOOKS_FILE"}
+
+        with tempfile.TemporaryDirectory() as dir:
+            # when
+            result = subprocess.run(["sh", "-c", command], input="{}", env=env, cwd=dir, capture_output=True, text=True)
+            files = os.listdir(dir)
+
+        # then
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(files, [], "creating a file with no events file set")
 
     def test_reaches_xena(self):
         # given

@@ -74,6 +74,17 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/jq -e '(.tool_input.command // \"\") | test(\"\\\\bgit\\\\b[^;&|\\\\n]*\\\\bpush\\\\b[^;&|\\\\n]*\\\\s:\")' >/dev/null && { echo 'Blocked: deleting a remote branch with a \":branch\" refspec is not allowed in the VM.' >&2; exit 2; }; exit 0"
+          }
+        ]
+      }
     ]
   },
   "permissions": {
@@ -102,7 +113,6 @@
       "Bash(git push * +*)",
       "Bash(git push --mirror*)",
       "Bash(git push * --delete *)",
-      "Bash(git push * :*)",
       "Bash(git reset --hard*)",
       "Bash(git clean *)",
       "Bash(git tag *)",
@@ -135,7 +145,7 @@
       "Bash(ssh *)",
       "Bash(scp *)",
       "Bash(sftp *)",
-      "Bash(rsync *:*)",
+      "Bash(rsync *)",
       "Bash(ftp *)",
       "Bash(npm publish*)",
       "Bash(pnpm publish*)",

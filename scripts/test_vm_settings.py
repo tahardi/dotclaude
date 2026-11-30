@@ -128,17 +128,66 @@ class TestVmSettings(unittest.TestCase):
             "Edit(//home/dev/.claude/rules/**)",
             "Edit(//home/dev/.claude/output-styles/**)",
             "Edit(//home/dev/.claude/plugins/**)",
+            "Bash(rsync *)",
+            "Bash(git push * --delete *)",
         ]:
             self.assertIn(rule, deny)
         self.assertNotIn("Read(//home/dev/.config/xena/**)", deny)
-        self.assertEqual(set(hooks), {"UserPromptSubmit", "Stop", "SessionStart", "Notification"})
+        self.assertEqual(set(hooks), {"UserPromptSubmit", "Stop", "SessionStart", "Notification", "PreToolUse"})
         self.assertEqual(hooks["Notification"][0]["matcher"], "permission_prompt")
+        self.assertEqual(hooks["PreToolUse"][0]["matcher"], "Bash")
+        self.assertEqual(len(hooks["PreToolUse"][0]["hooks"]), 1)
         for event in EVENTS:
             commands = [h["command"] for h in hooks[event][0]["hooks"]]
             self.assertEqual(commands, [hook_command(event)], event)
         self.assertEqual(set(settings["enabledPlugins"]), {p["name"] for p in plugins})
         self.assertTrue(all(v is True for v in settings["enabledPlugins"].values()))
         self.assertEqual(marketplaces, {p["source"].removeprefix("github:") for p in plugins})
+
+    def test_deny_rules_avoid_legacy_prefix(self):
+        # given
+        paths = [VM_MANAGED, DESKTOP]
+
+        # when
+        rules = [(path, rule) for path in paths for rule in read_json(path)["permissions"]["deny"]]
+
+        # then
+        for path, rule in rules:
+            self.assertFalse(rule.endswith(":*)"), f"{rule} in {path} ends in the legacy :* prefix syntax")
+
+    def test_push_delete_hook_blocks_empty_source_refspec(self):
+        # given
+        command = read_json(VM_MANAGED)["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+        cases = [
+            ("git push origin :feature", 2),
+            ("git push origin :refs/heads/feature", 2),
+            ("git push -u origin :x", 2),
+            ("git -C . push origin :x", 2),
+            ("cd repo && git push origin :x", 2),
+            ("git push origin feature", 0),
+            ("git push origin HEAD:refs/heads/x", 0),
+            ("git log; echo :x", 0),
+            ("echo git push", 0),
+            ("", 0),
+            (None, 0),
+        ]
+
+        for cmd, want in cases:
+            with self.subTest(cmd):
+                payload = {} if cmd is None else {"tool_input": {"command": cmd}}
+
+                # when
+                result = subprocess.run(
+                    ["sh", "-c", command],
+                    input=json.dumps(payload),
+                    capture_output=True,
+                    text=True,
+                )
+
+                # then
+                self.assertEqual(result.returncode, want, result.stderr)
+                if want == 2:
+                    self.assertIn("Blocked", result.stderr)
 
     def test_hook_commands_append_events(self):
         # given

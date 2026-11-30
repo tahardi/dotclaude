@@ -115,6 +115,7 @@ command log.
 ## Accepted Risks
 
 - Allowed hosts shared by many customers, now including Atlassian's media service, let commands send data out (MPL-454 F4): GitHub already offers the same path out, so the new host adds little. Closing it means fetching attachments outside the sandbox, a bigger change.
+- New branch-delete hook and remaining deny rules miss common ways to delete a remote branch (XENA-201 F1): Deny rules and hooks are best effort by design. The ruleset protects main and the token is short-lived, so lost branches are a nuisance. Covering -d and empty quotes is a cheap follow-up.
 
 ## Severity Overrides
 

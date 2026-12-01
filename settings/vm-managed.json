@@ -177,6 +177,7 @@
       "Edit(//home/dev/.claude-mem/settings.json)",
       "Edit(//home/dev/.config/xena/**)",
       "Edit(//home/dev/.xena/**)",
+      "Edit(//home/dev/.local/state/maple/decisions/**)",
       "Edit(//home/dev/.ssh/**)",
       "Edit(//home/dev/.bashrc)",
       "Edit(//home/dev/.profile)",

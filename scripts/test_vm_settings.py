@@ -136,6 +136,12 @@ class TestVmSettings(unittest.TestCase):
             "Edit(//home/dev/.claude/rules/**)",
             "Edit(//home/dev/.claude/output-styles/**)",
             "Edit(//home/dev/.claude/plugins/**)",
+            "Edit(//home/dev/.claude/projects/**)",
+            "Edit(//home/dev/.claude/workflows/**)",
+            "Edit(//home/dev/.claude/routines/**)",
+            "Edit(//home/dev/.claude/scheduled_tasks.json)",
+            "Edit(//home/dev/.claude/loop.md)",
+            "Edit(**/.claude/loop.md)",
             "Bash(rsync *)",
             "Bash(git push * --delete *)",
         ]:

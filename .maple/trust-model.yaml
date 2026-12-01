@@ -114,6 +114,15 @@ components:
     what: Claude sessions in the VM, which follow the VM copy of this config
     trusted_with: Card work, as a best effort
     limited_by: The VM wall, scoped short-lived tokens, no merge or approve, and root-owned settings
+  - id: vm-memory
+    what: The saved memory files in the VM user's Claude projects folder, loaded into every VM session at start
+    trusted_with: Giving VM sessions reviewed lasting context, as a best effort
+    limited_by: >-
+      Managed deny rules that stop session tools from editing the folder, the VM sandbox's write list leaving it out,
+      and the VM settings test checking both and that memory stays loaded and readable. Xena, not this repo, imports
+      the reviewed memory at build and exports it hourly for Taylor's review. Gap: anything in the VM running as dev
+      outside a Claude tool call can still write the folder, because it is in dev's home. Gap: the memory plugin's own
+      store is still writable by sessions
   - id: desktop-claude
     what: Claude on the desktop in prompt mode, which follows the desktop copy of this config
     trusted_with: Interactive help, as a best effort
@@ -138,6 +147,7 @@ attackers:
       - plugin-list
       - install-script
       - statusline
+      - vm-memory
   - id: public-reader
     who: >-
       Anyone on the internet, who can read the whole public config, this model, and past findings, and can open fork

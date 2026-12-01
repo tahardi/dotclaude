@@ -54,7 +54,7 @@ through a merged PR.
 - `sessions-to-scripts`: finding JSON, card text, review threads, and scanned files. Checked by schema and length
   checks, card key patterns, summaries passed through files, and models read from the base commit. Gap: the Jira
   helper has no request timeout.
-- `maple-to-scripts`: Taylor's decisions. Only Maple records them, and session-written decisions are ignored.
+- `maple-to-scripts`: Taylor's decisions. Only Maple records them, and the copy the VM's scripts read is written only by Maple over SSH. A session's own tools are refused on that copy by the managed deny rule, and the Bash sandbox has never granted its folder, and the managed settings pin the scripts to that folder. Gap: anything in the VM running as `dev` outside a Claude tool call can still rewrite the copy, because the folder is in `dev`'s home, and a session can point one command at another folder by setting the folder variable on that command.
 - `scripts-to-maple`: finding files. Maple schema-checks, caps, and shows them as text.
 - `vm-exits`: the vault socket and the hook events file. Checked by managed-only hooks, permissions, and MCP servers,
   connectors off, and allowed marketplaces only.
@@ -79,10 +79,7 @@ Any part that runs Claude can be misled, so its trust is a best effort and its l
   Gap: until Xena runs, card sessions on the desktop merge PRs themselves, not pinned to the reviewed commit. Gap:
   applying finding decisions skips the security pass when nothing changed since the last pass reviewed the local
   worktree, and it does not check the PR's head on GitHub.
-- `skill-scripts`: trusted with the VM tokens and with writing and filtering findings. Limited by the VM sandbox,
-  narrow tokens, Maple's schema checks, decisions from Maple, and unit tests. Gap: a change that quietly drops
-  findings is caught only by tests and review. Gap: until Xena runs, desktop card sessions run these scripts with
-  Taylor's own Jira token.
+- `skill-scripts`: trusted with the VM tokens and with writing and filtering findings. Limited by the VM sandbox, narrow tokens, Maple's schema checks, decisions read only from the copy Maple pushes into the VM, which sessions' own tools cannot edit, and unit tests. Gap: a change that quietly drops findings is caught only by tests and review. Gap: until Xena runs, desktop card sessions run these scripts with Taylor's own Jira token.
 - `plugin-list`: trusted with naming the only outside code sessions run. Limited by the VM's marketplace list, the
   proxy allowlist, the audit, and the VM settings test on every PR. Gap: the desktop loads whatever is installed until
   the audit runs.

@@ -41,15 +41,16 @@ def hook_command(event):
 
 
 EVENTS = ["UserPromptSubmit", "Stop", "SessionStart", "Notification"]
+XENA = "home/dev/.xena"
+DECISIONS = "home/dev/.local/state/maple/decisions"
 
 
-def reaches_xena(path):
+def reaches(path, protected):
     if not re.match(r"^(~|~/.*|/.*)$", path) or re.search(r"[$*?\[{]", path):
         return True
 
     full = posixpath.normpath("/home/dev" + path[1:] if path.startswith("~") else path).lstrip("/")
-    xena = "home/dev/.xena"
-    return full == "" or full == xena or full.startswith(xena + "/") or xena.startswith(full + "/")
+    return full == "" or full == protected or full.startswith(protected + "/") or protected.startswith(full + "/")
 
 
 class TestVmSettings(unittest.TestCase):
@@ -77,7 +78,8 @@ class TestVmSettings(unittest.TestCase):
         self.assertIs(sandbox["network"]["allowAllUnixSockets"], False)
         self.assertIn("~/.local/state/maple/findings", sandbox["filesystem"]["allowWrite"])
         for path in sandbox["filesystem"]["allowWrite"]:
-            self.assertFalse(reaches_xena(path), f"writing Xena state through {path}")
+            self.assertFalse(reaches(path, XENA), f"writing Xena state through {path}")
+            self.assertFalse(reaches(path, DECISIONS), f"forging decisions through {path}")
         self.assertNotIn("strictAllowlist", sandbox["network"])
         self.assertNotIn("allowManagedDomainsOnly", sandbox["network"])
         for key in [
@@ -112,6 +114,11 @@ class TestVmSettings(unittest.TestCase):
             "/home/dev/.xena/hooks.jsonl",
             "unpinning the events file",
         )
+        self.assertEqual(
+            settings["env"]["MAPLE_DECISIONS_DIR"],
+            "/home/dev/.local/state/maple/decisions",
+            "unpinning the decisions folder",
+        )
         for rule in deny:
             self.assertRegex(rule, r"^[A-Za-z]+\(.+\)$")
         for rule in [
@@ -120,6 +127,7 @@ class TestVmSettings(unittest.TestCase):
             "Bash(git push --force*)",
             "Bash(git push * --force*)",
             "Edit(//home/dev/.xena/**)",
+            "Edit(//home/dev/.local/state/maple/decisions/**)",
             "Edit(//home/dev/.config/xena/**)",
             "Edit(//home/dev/.claude/skills/**)",
             "Edit(//home/dev/.claude/CLAUDE.md)",
@@ -303,34 +311,42 @@ class TestVmSettings(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(files, [], "creating a file with no events file set")
 
-    def test_reaches_xena(self):
+    def test_reaches(self):
         # given
         cases = [
-            ("~/Documents/code", False),
-            ("~/.cache", False),
-            ("~/.local/state/maple/findings", False),
-            ("/home/dev/.xenaother", False),
-            ("~/.xena", True),
-            ("~/.xena/", True),
-            ("~/.xena/hooks.jsonl", True),
-            ("/home/dev/.xena", True),
-            ("~", True),
-            ("~/", True),
-            ("/", True),
-            ("/home", True),
-            ("//home/dev/.xena", True),
-            ("/home//dev/.xena", True),
-            ("/home/dev/./.xena", True),
-            ("~/Documents/../.xena", True),
-            ("~dev/.xena", True),
-            ("$HOME/.xena", True),
-            ("~/.x*", True),
-            ("/home/*", True),
-            ("relative/path", True),
+            ("~/Documents/code", XENA, False),
+            ("~/.cache", XENA, False),
+            ("~/.local/state/maple/findings", XENA, False),
+            ("/home/dev/.xenaother", XENA, False),
+            ("~/.xena", XENA, True),
+            ("~/.xena/", XENA, True),
+            ("~/.xena/hooks.jsonl", XENA, True),
+            ("/home/dev/.xena", XENA, True),
+            ("~", XENA, True),
+            ("~/", XENA, True),
+            ("/", XENA, True),
+            ("/home", XENA, True),
+            ("//home/dev/.xena", XENA, True),
+            ("/home//dev/.xena", XENA, True),
+            ("/home/dev/./.xena", XENA, True),
+            ("~/Documents/../.xena", XENA, True),
+            ("~dev/.xena", XENA, True),
+            ("$HOME/.xena", XENA, True),
+            ("~/.x*", XENA, True),
+            ("/home/*", XENA, True),
+            ("relative/path", XENA, True),
+            ("~/.local/state/maple/findings", DECISIONS, False),
+            ("~/.cache", DECISIONS, False),
+            ("~/.local/state/maple/decisions", DECISIONS, True),
+            ("~/.local/state/maple/decisions/TEST-1.json", DECISIONS, True),
+            ("~/.local/state/maple", DECISIONS, True),
+            ("~/.local", DECISIONS, True),
+            ("/home/dev/.local/state/maple/decisions", DECISIONS, True),
+            ("~/.local/state/maple/decisionsother", DECISIONS, False),
         ]
 
         # when
-        results = [(path, reaches_xena(path)) for path, _ in cases]
+        results = [(path, protected, reaches(path, protected)) for path, protected, _ in cases]
 
         # then
         self.assertEqual(results, cases)

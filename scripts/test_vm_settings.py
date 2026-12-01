@@ -141,12 +141,20 @@ class TestVmSettings(unittest.TestCase):
             "Edit(//home/dev/.claude/routines/**)",
             "Edit(//home/dev/.claude/scheduled_tasks.json)",
             "Edit(//home/dev/.claude/loop.md)",
+            "Edit(//home/dev/.claude/dev-mods/**)",
             "Edit(**/.claude/loop.md)",
             "Bash(rsync *)",
             "Bash(git push * --delete *)",
         ]:
             self.assertIn(rule, deny)
         self.assertNotIn("Read(//home/dev/.config/xena/**)", deny)
+        self.assertNotEqual(settings.get("autoMemoryEnabled"), False, "keeping reviewed memory loaded")
+        self.assertNotIn("CLAUDE_CODE_DISABLE_AUTO_MEMORY", settings["env"], "keeping reviewed memory loaded")
+        for rule in deny:
+            self.assertFalse(
+                rule.startswith("Read(//home/dev/.claude/projects"),
+                "keeping reviewed memory readable",
+            )
         self.assertEqual(set(hooks), {"UserPromptSubmit", "Stop", "SessionStart", "Notification", "PreToolUse"})
         self.assertEqual(hooks["Notification"][0]["matcher"], "permission_prompt")
         self.assertEqual(hooks["PreToolUse"][0]["matcher"], "Bash")

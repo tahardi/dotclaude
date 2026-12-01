@@ -180,6 +180,7 @@
       "Edit(//home/dev/.claude/routines/**)",
       "Edit(//home/dev/.claude/scheduled_tasks.json)",
       "Edit(//home/dev/.claude/loop.md)",
+      "Edit(//home/dev/.claude/dev-mods/**)",
       "Edit(//home/dev/.claude-mem/settings.json)",
       "Edit(//home/dev/.config/xena/**)",
       "Edit(//home/dev/.xena/**)",

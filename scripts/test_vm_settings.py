@@ -43,6 +43,7 @@ def hook_command(event):
 EVENTS = ["UserPromptSubmit", "Stop", "SessionStart", "Notification"]
 XENA = "home/dev/.xena"
 DECISIONS = "home/dev/.local/state/maple/decisions"
+MEMORY = "home/dev/.claude/projects"
 
 
 def reaches(path, protected):
@@ -80,6 +81,7 @@ class TestVmSettings(unittest.TestCase):
         for path in sandbox["filesystem"]["allowWrite"]:
             self.assertFalse(reaches(path, XENA), f"writing Xena state through {path}")
             self.assertFalse(reaches(path, DECISIONS), f"forging decisions through {path}")
+            self.assertFalse(reaches(path, MEMORY), f"planting memory through {path}")
         self.assertNotIn("strictAllowlist", sandbox["network"])
         self.assertNotIn("allowManagedDomainsOnly", sandbox["network"])
         for key in [

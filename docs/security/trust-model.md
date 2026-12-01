@@ -89,7 +89,7 @@ Any part that runs Claude can be misled, so its trust is a best effort and its l
 - `ci`: trusted with running the checks on every PR. Limited by a read-only token, no secrets, and pinned actions.
 - `vm-sessions`: trusted with card work as a best effort. Limited by the VM wall, scoped short-lived tokens, and no
   merge or approve.
-- `vm-memory`: trusted with giving VM sessions reviewed lasting context as a best effort. Limited by being written only outside session tools, at build and through Taylor's review of the hourly export, by managed deny rules on the folder, by the VM sandbox, and by the VM settings test. Gap: the memory plugin's own store is still writable by sessions.
+- `vm-memory`: trusted with giving VM sessions reviewed lasting context as a best effort. Limited by managed deny rules on the folder, the VM sandbox's write list leaving it out, and the VM settings test checking both. Xena, not this repo, imports the reviewed memory at build and exports it hourly for Taylor's review. Gap: anything in the VM running as `dev` outside a Claude tool call can still write the folder, because it is in `dev`'s home. Gap: the memory plugin's own store is still writable by sessions.
 - `desktop-claude`: trusted with interactive help as a best effort. Limited by prompt mode for anything outside the
   sandbox; sandboxed Bash runs without a prompt, bound by the sandbox, the network allowlist, and the deny rules.
 

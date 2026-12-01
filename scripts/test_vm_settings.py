@@ -114,6 +114,11 @@ class TestVmSettings(unittest.TestCase):
             "/home/dev/.xena/hooks.jsonl",
             "unpinning the events file",
         )
+        self.assertEqual(
+            settings["env"]["MAPLE_DECISIONS_DIR"],
+            "/home/dev/.local/state/maple/decisions",
+            "unpinning the decisions folder",
+        )
         for rule in deny:
             self.assertRegex(rule, r"^[A-Za-z]+\(.+\)$")
         for rule in [

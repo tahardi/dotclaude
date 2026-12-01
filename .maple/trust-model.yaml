@@ -114,6 +114,14 @@ components:
     what: Claude sessions in the VM, which follow the VM copy of this config
     trusted_with: Card work, as a best effort
     limited_by: The VM wall, scoped short-lived tokens, no merge or approve, and root-owned settings
+  - id: vm-memory
+    what: The saved memory files in the VM user's Claude projects folder, loaded into every VM session at start
+    trusted_with: Giving VM sessions reviewed lasting context, as a best effort
+    limited_by: >-
+      Being written only outside session tools, by the build-time import and Taylor's review of the hourly export;
+      managed deny rules that stop session tools from editing the folder; the VM sandbox never granting writes there;
+      and the VM settings test checking those rules and that memory stays loaded and readable. Gap: the memory
+      plugin's own store is still writable by sessions
   - id: desktop-claude
     what: Claude on the desktop in prompt mode, which follows the desktop copy of this config
     trusted_with: Interactive help, as a best effort
@@ -138,6 +146,7 @@ attackers:
       - plugin-list
       - install-script
       - statusline
+      - vm-memory
   - id: public-reader
     who: >-
       Anyone on the internet, who can read the whole public config, this model, and past findings, and can open fork

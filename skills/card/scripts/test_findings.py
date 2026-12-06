@@ -39,6 +39,8 @@ SECURITY = ".maple/security.yaml"
 CODE_IDENTITY = {"kind": "code", "class": "command-injection", "file": "src/x.ts", "hash": code_hash(CODE)}
 MOVED_IDENTITY = {"kind": "code", "class": "command-injection", "file": "src/x.ts", "code": OTHER_CODE}
 MODEL_UPDATE_IDENTITY = {"kind": "code", "class": "trust-model-update", "file": MODEL}
+MODEL_CHANGE_IDENTITY = {"kind": "code", "class": "trust-model-change", "file": MODEL}
+MODEL_CHANGE_STORED = {**MODEL_CHANGE_IDENTITY, "hash": code_hash(CODE)}
 DEPENDENCY_IDENTITY = {"kind": "dependency", "advisory": "GHSA-1", "package": "lodash"}
 VISUAL = {
     "path": [
@@ -252,6 +254,19 @@ class TestWrite(unittest.TestCase):
                 old_file([stored("F1", decision=DECIDED)]),
                 [item(), item(identity=MOVED_IDENTITY)],
                 file(2, [stored("F1", decision=DECIDED), stored("F2", code=OTHER_CODE)]),
+                {"round": 2, "ids": ["F2"], "dropped": 0},
+            ),
+            (
+                "a decided trust model change does not hold back a later edit",
+                old_file([stored("F1", identity=MODEL_CHANGE_STORED, decision=DECIDED)]),
+                [item(identity={**MODEL_CHANGE_IDENTITY, "code": OTHER_CODE})],
+                file(
+                    2,
+                    [
+                        stored("F1", identity=MODEL_CHANGE_STORED, decision=DECIDED),
+                        stored("F2", identity={**MODEL_CHANGE_STORED, "hash": code_hash(OTHER_CODE)}),
+                    ],
+                ),
                 {"round": 2, "ids": ["F2"], "dropped": 0},
             ),
             (

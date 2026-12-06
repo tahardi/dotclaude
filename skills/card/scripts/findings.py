@@ -308,7 +308,7 @@ def merge(existing: dict | None, incoming: list, head: str, now: str) -> tuple[d
 
 
 def loose_key(identity: dict) -> tuple | None:
-    if identity.get("kind") != "code":
+    if identity.get("kind") != "code" or identity.get("class") == "trust-model-change":
         return None
     return identity["kind"], identity["class"], identity["file"]
 

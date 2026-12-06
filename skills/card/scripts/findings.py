@@ -281,6 +281,7 @@ def merge(existing: dict | None, incoming: list, head: str, now: str) -> dict:
         matches = [other for other in old if identity_key(other["identity"]) == key]
         undecided = [other for other in matches if other["decision"] is None]
         held = [other for other in matches if other["decision"] is not None and not refixed(other)]
+        held += [other for other in old if holds_moved(other, finding["identity"])]
         if undecided:
             updated[undecided[0]["id"]] = {**undecided[0], **finding}
         elif not held:
@@ -298,6 +299,22 @@ def merge(existing: dict | None, incoming: list, head: str, now: str) -> dict:
         "updatedAt": now,
         "findings": kept + added,
     }
+
+
+def loose_key(identity: dict) -> tuple | None:
+    if identity.get("kind") != "code":
+        return None
+    return identity["kind"], identity["class"], identity["file"]
+
+
+def holds_moved(old: dict, identity: dict) -> bool:
+    key = loose_key(identity)
+    if old["decision"] is None or key is None or loose_key(old["identity"]) != key:
+        return False
+    kind = old["decision"].get("kind")
+    if kind in ("fix-later", "accept-risk", "not-real"):
+        return True
+    return identity["class"] == "trust-model-update" and refixed(old)
 
 
 def refixed(finding: dict) -> bool:

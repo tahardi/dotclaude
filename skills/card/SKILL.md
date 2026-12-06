@@ -382,7 +382,10 @@ commit. The card's findings file is `<KEY>.json` in `$MAPLE_FINDINGS_DIR` (defau
    - For class `trust-model-update`, the fix is to edit both `.maple/trust-model.yaml` and
      `docs/security/trust-model.md` as the finding's defense proposes, with a `## What We Trust` bullet for any new
      component. The next Security Pass raises that edit once as a `trust-model-change` finding, so Taylor sees
-     exactly what was written.
+     exactly what was written. When the branch's `.maple/trust-model.yaml` and `docs/security/trust-model.md` already
+     say what the defense proposes, change nothing: run `findings.py applied KEY <id>` with no `--commit`, and write
+     "already in the branch's model" for it in the step 7 PR comment. A needless edit would raise new high
+     `trust-model-change` findings.
 3. **Fix later** (`fix-later`): use the Write tool to save a description to a new scratchpad file, never a heredoc.
    Start it with the `- **Problem:**`, `- **Goal:**`, and `- **Done when:**` bullets written from the finding, then
    `## What`, `## How`, `## Impact`, and `## Defense` with the finding's text, then a link to the PR. Write the card's
@@ -390,6 +393,9 @@ commit. The card's findings file is `<KEY>.json` in `$MAPLE_FINDINGS_DIR` (defau
    Run `jira.py create <PROJECT> "$(cat <summary file>)" --epic <this card's epic>
    --labels needs-refinement,security-finding < <file>`.
    Then run `findings.py applied KEY <id> --card <new key>`.
+   When an open card already covers the same issue, such as a card an earlier finding on this card was filed as, do
+   not create a new card. Add the finding's new detail to that card as a comment, saved with the Write tool to a new
+   scratchpad file and passed as `"$(cat <file>)"`, and run `findings.py applied KEY <id> --card <existing key>`.
 4. **Accept risk** (`accept-risk`) and **Not real** (`not-real`): run `findings.py applied KEY <id>` only.
 5. From the worktree, run `python3 ~/.claude/skills/card/scripts/trust_model.py apply KEY`. It records each accepted
    risk, severity override, and fix-later card in the model files, skips entries already there and decisions on the

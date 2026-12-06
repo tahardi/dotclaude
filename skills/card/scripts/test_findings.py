@@ -24,6 +24,8 @@ CODE = "run(input)"
 OTHER_CODE = "spawn(input)"
 DECIDED = {"kind": "accept-risk", "reason": "local only", "decidedAt": EARLIER}
 FIX_NOW = {"kind": "fix-now", "reason": None, "decidedAt": EARLIER}
+FIX_LATER = {"kind": "fix-later", "reason": None, "decidedAt": EARLIER}
+NOT_REAL = {"kind": "not-real", "reason": "test only", "decidedAt": EARLIER}
 APPLIED = {"at": EARLIER, "commit": "c" * 40, "cardKey": None}
 LESSON = {"note": "Learning/Security/command-injection.md", "mode": "later", "at": EARLIER}
 RESUME = {"round": 1, "sentAt": EARLIER}
@@ -35,6 +37,10 @@ TEMPLATES = Path(__file__).parent.parent / "trust-model"
 MODEL = ".maple/trust-model.yaml"
 SECURITY = ".maple/security.yaml"
 CODE_IDENTITY = {"kind": "code", "class": "command-injection", "file": "src/x.ts", "hash": code_hash(CODE)}
+MOVED_IDENTITY = {"kind": "code", "class": "command-injection", "file": "src/x.ts", "code": OTHER_CODE}
+MODEL_UPDATE_IDENTITY = {"kind": "code", "class": "trust-model-update", "file": MODEL}
+MODEL_CHANGE_IDENTITY = {"kind": "code", "class": "trust-model-change", "file": MODEL}
+MODEL_CHANGE_STORED = {**MODEL_CHANGE_IDENTITY, "hash": code_hash(CODE)}
 DEPENDENCY_IDENTITY = {"kind": "dependency", "advisory": "GHSA-1", "package": "lodash"}
 VISUAL = {
     "path": [
@@ -130,6 +136,11 @@ def file(round_number, found, head=HEAD, updated=NOW, resume=None):
     }
 
 
+def model_update_stored(finding_id, code, **changes):
+    identity = {"kind": "code", "class": "trust-model-update", "file": MODEL, "hash": code_hash(code)}
+    return stored(finding_id, identity=identity, **changes)
+
+
 def old_file(found, resume=None):
     return file(1, found, head=OLD_HEAD, updated=EARLIER, resume=resume)
 
@@ -184,6 +195,128 @@ class TestWrite(unittest.TestCase):
                 old_file([stored("F1", decision=FIX_NOW, applied=APPLIED)]),
                 [item()],
                 file(2, [stored("F1", decision=FIX_NOW, applied=APPLIED), stored("F2")]),
+                {"round": 2, "ids": ["F2"], "dropped": 0},
+            ),
+            (
+                "fix-later finding whose code moved holds back its repeat",
+                old_file([stored("F1", decision=FIX_LATER)]),
+                [item(identity=MOVED_IDENTITY)],
+                file(2, [stored("F1", decision=FIX_LATER)]),
+                {"round": 2, "ids": [], "dropped": 0, "held": 1},
+            ),
+            (
+                "accept-risk finding whose code moved holds back its repeat",
+                old_file([stored("F1", decision=DECIDED)]),
+                [item(identity=MOVED_IDENTITY)],
+                file(2, [stored("F1", decision=DECIDED)]),
+                {"round": 2, "ids": [], "dropped": 0, "held": 1},
+            ),
+            (
+                "not-real finding whose code moved holds back its repeat",
+                old_file([stored("F1", decision=NOT_REAL)]),
+                [item(identity=MOVED_IDENTITY)],
+                file(2, [stored("F1", decision=NOT_REAL)]),
+                {"round": 2, "ids": [], "dropped": 0, "held": 1},
+            ),
+            (
+                "applied fix-now finding whose code moved gets a new id",
+                old_file([stored("F1", decision=FIX_NOW, applied=APPLIED)]),
+                [item(identity=MOVED_IDENTITY)],
+                file(2, [stored("F1", decision=FIX_NOW, applied=APPLIED), stored("F2", code=OTHER_CODE)]),
+                {"round": 2, "ids": ["F2"], "dropped": 0},
+            ),
+            (
+                "applied fix-now trust model update whose lines moved is held back",
+                old_file([model_update_stored("F1", CODE, decision=FIX_NOW, applied=APPLIED)]),
+                [item(identity={**MODEL_UPDATE_IDENTITY, "code": OTHER_CODE})],
+                file(2, [model_update_stored("F1", CODE, decision=FIX_NOW, applied=APPLIED)]),
+                {"round": 2, "ids": [], "dropped": 0, "held": 1},
+            ),
+            (
+                "a more severe finding whose code moved is not held back",
+                old_file([stored("F1", severity="medium", decision=DECIDED)]),
+                [item(identity=MOVED_IDENTITY)],
+                file(2, [stored("F1", severity="medium", decision=DECIDED), stored("F2", code=OTHER_CODE)]),
+                {"round": 2, "ids": ["F2"], "dropped": 0},
+            ),
+            (
+                "a severity override sets the bar for holding back a moved finding",
+                old_file([stored("F1", decision=DECIDED, severityOverride="medium")]),
+                [item(identity=MOVED_IDENTITY)],
+                file(
+                    2,
+                    [stored("F1", decision=DECIDED, severityOverride="medium"), stored("F2", code=OTHER_CODE)],
+                ),
+                {"round": 2, "ids": ["F2"], "dropped": 0},
+            ),
+            (
+                "a moved finding is not held back while the decided code is still reported",
+                old_file([stored("F1", decision=DECIDED)]),
+                [item(), item(identity=MOVED_IDENTITY)],
+                file(2, [stored("F1", decision=DECIDED), stored("F2", code=OTHER_CODE)]),
+                {"round": 2, "ids": ["F2"], "dropped": 0},
+            ),
+            (
+                "a decided trust model change does not hold back a later edit",
+                old_file([stored("F1", identity=MODEL_CHANGE_STORED, decision=DECIDED)]),
+                [item(identity={**MODEL_CHANGE_IDENTITY, "code": OTHER_CODE})],
+                file(
+                    2,
+                    [
+                        stored("F1", identity=MODEL_CHANGE_STORED, decision=DECIDED),
+                        stored("F2", identity={**MODEL_CHANGE_STORED, "hash": code_hash(OTHER_CODE)}),
+                    ],
+                ),
+                {"round": 2, "ids": ["F2"], "dropped": 0},
+            ),
+            (
+                "a decided finding in another file does not hold back",
+                old_file([stored("F1", file="a.ts", decision=DECIDED)]),
+                [item(identity={**item()["identity"], "file": "b.ts"})],
+                file(2, [stored("F1", file="a.ts", decision=DECIDED), stored("F2", file="b.ts")]),
+                {"round": 2, "ids": ["F2"], "dropped": 0},
+            ),
+            (
+                "a decided dependency finding does not hold back another advisory",
+                old_file([{**stored("F1", decision=DECIDED), "identity": DEPENDENCY_IDENTITY}]),
+                [item(identity={**DEPENDENCY_IDENTITY, "advisory": "GHSA-2"})],
+                file(
+                    2,
+                    [
+                        {**stored("F1", decision=DECIDED), "identity": DEPENDENCY_IDENTITY},
+                        {**stored("F2"), "identity": {**DEPENDENCY_IDENTITY, "advisory": "GHSA-2"}},
+                    ],
+                ),
+                {"round": 2, "ids": ["F2"], "dropped": 0},
+            ),
+            (
+                "a decided finding of another class in the same file does not hold back",
+                old_file([stored("F1", decision=DECIDED)]),
+                [item(identity={**MOVED_IDENTITY, "class": "path-traversal"})],
+                file(
+                    2,
+                    [
+                        stored("F1", decision=DECIDED),
+                        stored(
+                            "F2",
+                            identity={**CODE_IDENTITY, "class": "path-traversal", "hash": code_hash(OTHER_CODE)},
+                        ),
+                    ],
+                ),
+                {"round": 2, "ids": ["F2"], "dropped": 0},
+            ),
+            (
+                "an undecided exact match is updated next to a decided finding whose code moved",
+                old_file([stored("F1", code=OTHER_CODE, decision=DECIDED), stored("F2")]),
+                [item(title="New")],
+                file(2, [stored("F1", code=OTHER_CODE, decision=DECIDED), stored("F2", title="New")]),
+                {"round": 2, "ids": ["F2"], "dropped": 0},
+            ),
+            (
+                "an undecided finding whose code moved is replaced, not updated",
+                old_file([stored("F1")]),
+                [item(identity=MOVED_IDENTITY)],
+                file(2, [stored("F2", code=OTHER_CODE)]),
                 {"round": 2, "ids": ["F2"], "dropped": 0},
             ),
             (

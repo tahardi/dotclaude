@@ -354,7 +354,9 @@ to decide. Severity is advisory: the pass never blocks the card, and it posts no
    from the worktree, as it reads the trust model with `git show` there. It drops `low` findings, merges repeats, keeps
    Taylor's decisions, and prints `{"round", "ids", "dropped"}`, where `ids` are the findings that need Taylor. When
    the base is opted in, it first skips findings the model accepts or tracks and applies its severity overrides, so an
-   override can raise a `low` finding, and adds `"skipped"`. When the base model cannot be read, it writes every
+   override can raise a `low` finding, and adds `"skipped"`. It adds `"held"` with the number of findings it held
+   back because Taylor already decided the same kind of issue in the same file, at the same or a higher severity, on
+   this card. When the base model cannot be read, it writes every
    finding unfiltered and adds `"warning"`: report that warning at "Finish". If it exits 1 with
    `reading findings input:`, fix the data it names and run it again. On any other failure, tell the user what it
    printed and carry on: the pass never blocks.
@@ -362,7 +364,8 @@ to decide. Severity is advisory: the pass never blocks the card, and it posts no
    impacts, as in Agent Review step 10. Leave that step's `Agent review:` line as Agent Review set it; these fixes are
    not Agent Review findings.
 9. List what you fixed (or "none") and "N findings need you", with N the number of `ids`, in the card comment, and
-   report both at "Finish". Write "1 finding needs you" when N is 1, as Maple does.
+   report both at "Finish". When step 7 printed `"held"`, also list "H findings held back by earlier decisions".
+   Write "1 finding needs you" when N is 1, as Maple does.
 
 ### Apply Finding Decisions
 
@@ -382,7 +385,10 @@ commit. The card's findings file is `<KEY>.json` in `$MAPLE_FINDINGS_DIR` (defau
    - For class `trust-model-update`, the fix is to edit both `.maple/trust-model.yaml` and
      `docs/security/trust-model.md` as the finding's defense proposes, with a `## What We Trust` bullet for any new
      component. The next Security Pass raises that edit once as a `trust-model-change` finding, so Taylor sees
-     exactly what was written.
+     exactly what was written. When the branch's `.maple/trust-model.yaml` and `docs/security/trust-model.md` already
+     say what the defense proposes, change nothing: run `findings.py applied KEY <id>` with no `--commit`, and write
+     "already in the branch's model" for it in the step 7 PR comment. A needless edit would raise new high
+     `trust-model-change` findings.
 3. **Fix later** (`fix-later`): use the Write tool to save a description to a new scratchpad file, never a heredoc.
    Start it with the `- **Problem:**`, `- **Goal:**`, and `- **Done when:**` bullets written from the finding, then
    `## What`, `## How`, `## Impact`, and `## Defense` with the finding's text, then a link to the PR. Write the card's
@@ -390,6 +396,9 @@ commit. The card's findings file is `<KEY>.json` in `$MAPLE_FINDINGS_DIR` (defau
    Run `jira.py create <PROJECT> "$(cat <summary file>)" --epic <this card's epic>
    --labels needs-refinement,security-finding < <file>`.
    Then run `findings.py applied KEY <id> --card <new key>`.
+   When an open card already covers the same issue, such as a card an earlier finding on this card was filed as, do
+   not create a new card. Save the finding's new detail with the Write tool to a new scratchpad file, run
+   `jira.py comment <existing key> "$(cat <file>)"`, then run `findings.py applied KEY <id> --card <existing key>`.
 4. **Accept risk** (`accept-risk`) and **Not real** (`not-real`): run `findings.py applied KEY <id>` only.
 5. From the worktree, run `python3 ~/.claude/skills/card/scripts/trust_model.py apply KEY`. It records each accepted
    risk, severity override, and fix-later card in the model files, skips entries already there and decisions on the

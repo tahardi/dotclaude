@@ -394,8 +394,8 @@ commit. The card's findings file is `<KEY>.json` in `$MAPLE_FINDINGS_DIR` (defau
    --labels needs-refinement,security-finding < <file>`.
    Then run `findings.py applied KEY <id> --card <new key>`.
    When an open card already covers the same issue, such as a card an earlier finding on this card was filed as, do
-   not create a new card. Add the finding's new detail to that card as a comment, saved with the Write tool to a new
-   scratchpad file and passed as `"$(cat <file>)"`, and run `findings.py applied KEY <id> --card <existing key>`.
+   not create a new card. Save the finding's new detail with the Write tool to a new scratchpad file, run
+   `jira.py comment <existing key> "$(cat <file>)"`, then run `findings.py applied KEY <id> --card <existing key>`.
 4. **Accept risk** (`accept-risk`) and **Not real** (`not-real`): run `findings.py applied KEY <id>` only.
 5. From the worktree, run `python3 ~/.claude/skills/card/scripts/trust_model.py apply KEY`. It records each accepted
    risk, severity override, and fix-later card in the model files, skips entries already there and decisions on the

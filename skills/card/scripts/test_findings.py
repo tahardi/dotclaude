@@ -238,6 +238,42 @@ class TestWrite(unittest.TestCase):
                 {"round": 2, "ids": ["F2"], "dropped": 0},
             ),
             (
+                "a decided dependency finding does not hold back another advisory",
+                old_file([{**stored("F1", decision=DECIDED), "identity": DEPENDENCY_IDENTITY}]),
+                [item(identity={**DEPENDENCY_IDENTITY, "advisory": "GHSA-2"})],
+                file(
+                    2,
+                    [
+                        {**stored("F1", decision=DECIDED), "identity": DEPENDENCY_IDENTITY},
+                        {**stored("F2"), "identity": {**DEPENDENCY_IDENTITY, "advisory": "GHSA-2"}},
+                    ],
+                ),
+                {"round": 2, "ids": ["F2"], "dropped": 0},
+            ),
+            (
+                "a decided finding of another class in the same file does not hold back",
+                old_file([stored("F1", decision=DECIDED)]),
+                [item(identity={**MOVED_IDENTITY, "class": "path-traversal"})],
+                file(
+                    2,
+                    [
+                        stored("F1", decision=DECIDED),
+                        stored(
+                            "F2",
+                            identity={**CODE_IDENTITY, "class": "path-traversal", "hash": code_hash(OTHER_CODE)},
+                        ),
+                    ],
+                ),
+                {"round": 2, "ids": ["F2"], "dropped": 0},
+            ),
+            (
+                "an undecided exact match is updated next to a decided finding whose code moved",
+                old_file([stored("F1", code=OTHER_CODE, decision=DECIDED), stored("F2")]),
+                [item(title="New")],
+                file(2, [stored("F1", code=OTHER_CODE, decision=DECIDED), stored("F2", title="New")]),
+                {"round": 2, "ids": ["F2"], "dropped": 0},
+            ),
+            (
                 "an undecided finding whose code moved is replaced, not updated",
                 old_file([stored("F1")]),
                 [item(identity=MOVED_IDENTITY)],

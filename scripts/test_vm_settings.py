@@ -43,6 +43,7 @@ def hook_command(event):
 EVENTS = ["UserPromptSubmit", "Stop", "SessionStart", "Notification"]
 XENA = "home/dev/.xena"
 DECISIONS = "home/dev/.local/state/maple/decisions"
+MEMORY = "home/dev/.claude/projects"
 
 
 def reaches(path, protected):
@@ -80,6 +81,7 @@ class TestVmSettings(unittest.TestCase):
         for path in sandbox["filesystem"]["allowWrite"]:
             self.assertFalse(reaches(path, XENA), f"writing Xena state through {path}")
             self.assertFalse(reaches(path, DECISIONS), f"forging decisions through {path}")
+            self.assertFalse(reaches(path, MEMORY), f"planting memory through {path}")
         self.assertNotIn("strictAllowlist", sandbox["network"])
         self.assertNotIn("allowManagedDomainsOnly", sandbox["network"])
         for key in [
@@ -136,11 +138,25 @@ class TestVmSettings(unittest.TestCase):
             "Edit(//home/dev/.claude/rules/**)",
             "Edit(//home/dev/.claude/output-styles/**)",
             "Edit(//home/dev/.claude/plugins/**)",
+            "Edit(//home/dev/.claude/projects/**)",
+            "Edit(//home/dev/.claude/workflows/**)",
+            "Edit(//home/dev/.claude/routines/**)",
+            "Edit(//home/dev/.claude/scheduled_tasks.json)",
+            "Edit(//home/dev/.claude/loop.md)",
+            "Edit(//home/dev/.claude/dev-mods/**)",
+            "Edit(**/.claude/loop.md)",
             "Bash(rsync *)",
             "Bash(git push * --delete *)",
         ]:
             self.assertIn(rule, deny)
         self.assertNotIn("Read(//home/dev/.config/xena/**)", deny)
+        self.assertNotEqual(settings.get("autoMemoryEnabled"), False, "keeping reviewed memory loaded")
+        self.assertNotIn("CLAUDE_CODE_DISABLE_AUTO_MEMORY", settings["env"], "keeping reviewed memory loaded")
+        for rule in deny:
+            self.assertFalse(
+                rule.startswith("Read(//home/dev/.claude/projects"),
+                "keeping reviewed memory readable",
+            )
         self.assertEqual(set(hooks), {"UserPromptSubmit", "Stop", "SessionStart", "Notification", "PreToolUse"})
         self.assertEqual(hooks["Notification"][0]["matcher"], "permission_prompt")
         self.assertEqual(hooks["PreToolUse"][0]["matcher"], "Bash")

@@ -354,7 +354,9 @@ to decide. Severity is advisory: the pass never blocks the card, and it posts no
    from the worktree, as it reads the trust model with `git show` there. It drops `low` findings, merges repeats, keeps
    Taylor's decisions, and prints `{"round", "ids", "dropped"}`, where `ids` are the findings that need Taylor. When
    the base is opted in, it first skips findings the model accepts or tracks and applies its severity overrides, so an
-   override can raise a `low` finding, and adds `"skipped"`. When the base model cannot be read, it writes every
+   override can raise a `low` finding, and adds `"skipped"`. It adds `"held"` with the number of findings it held
+   back because Taylor already decided the same kind of issue in the same file, at the same or a higher severity, on
+   this card. When the base model cannot be read, it writes every
    finding unfiltered and adds `"warning"`: report that warning at "Finish". If it exits 1 with
    `reading findings input:`, fix the data it names and run it again. On any other failure, tell the user what it
    printed and carry on: the pass never blocks.
@@ -362,7 +364,8 @@ to decide. Severity is advisory: the pass never blocks the card, and it posts no
    impacts, as in Agent Review step 10. Leave that step's `Agent review:` line as Agent Review set it; these fixes are
    not Agent Review findings.
 9. List what you fixed (or "none") and "N findings need you", with N the number of `ids`, in the card comment, and
-   report both at "Finish". Write "1 finding needs you" when N is 1, as Maple does.
+   report both at "Finish". When step 7 printed `"held"`, also list "H findings held back by earlier decisions".
+   Write "1 finding needs you" when N is 1, as Maple does.
 
 ### Apply Finding Decisions
 

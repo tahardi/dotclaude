@@ -259,7 +259,7 @@ def number_of(finding_id: str) -> int:
     return int(numbered[1]) if numbered else 0
 
 
-def merge(existing: dict | None, incoming: list, head: str, now: str) -> dict:
+def merge(existing: dict | None, incoming: list, head: str, now: str) -> tuple[dict, int]:
     previous = existing or {"version": VERSION, "round": 0, "resume": None, "findings": []}
     old = previous["findings"]
     highest = max((number_of(finding["id"]) for finding in old), default=0)
@@ -277,13 +277,18 @@ def merge(existing: dict | None, incoming: list, head: str, now: str) -> dict:
 
     updated = {}
     added = []
+    moved_held = 0
     for key, finding in combined.items():
         matches = [other for other in old if identity_key(other["identity"]) == key]
         undecided = [other for other in matches if other["decision"] is None]
         held = [other for other in matches if other["decision"] is not None and not refixed(other)]
-        held += [other for other in old if holds_moved(other, finding["identity"])]
+        moved = [
+            other for other in old if identity_key(other["identity"]) not in combined and holds_moved(other, finding)
+        ]
         if undecided:
             updated[undecided[0]["id"]] = {**undecided[0], **finding}
+        elif not held and moved:
+            moved_held += 1
         elif not held:
             highest += 1
             new = {"id": f"F{highest}", **finding, "applied": None, "decision": None, "severityOverride": None}
@@ -291,7 +296,7 @@ def merge(existing: dict | None, incoming: list, head: str, now: str) -> dict:
 
     kept = [updated.get(finding["id"], finding) for finding in old]
     kept = [finding for finding in kept if finding["decision"] is not None or finding["id"] in updated]
-    return {
+    merged = {
         **previous,
         "version": VERSION,
         "round": previous["round"] + 1,
@@ -299,6 +304,7 @@ def merge(existing: dict | None, incoming: list, head: str, now: str) -> dict:
         "updatedAt": now,
         "findings": kept + added,
     }
+    return merged, moved_held
 
 
 def loose_key(identity: dict) -> tuple | None:
@@ -307,14 +313,21 @@ def loose_key(identity: dict) -> tuple | None:
     return identity["kind"], identity["class"], identity["file"]
 
 
-def holds_moved(old: dict, identity: dict) -> bool:
+def holds_moved(old: dict, finding: dict) -> bool:
+    identity = finding["identity"]
     key = loose_key(identity)
     if old["decision"] is None or key is None or loose_key(old["identity"]) != key:
+        return False
+    if rank(finding["severity"]) < rank(old.get("severityOverride") or old["severity"]):
         return False
     kind = old["decision"].get("kind")
     if kind in ("fix-later", "accept-risk", "not-real"):
         return True
     return identity["class"] == "trust-model-update" and refixed(old)
+
+
+def rank(severity: object) -> int:
+    return trust_model.SEVERITIES.index(severity) if severity in trust_model.SEVERITIES else 0
 
 
 def refixed(finding: dict) -> bool:
@@ -394,10 +407,13 @@ def write(key: str, head: str, items: object, now: str, known: tuple[dict, dict]
     dropped = len(incoming) - len(kept)
     incoming = kept
     path = findings_path(key)
-    merged = {**merge(read_existing(path), incoming, head, now), "card": key}
+    merged, held = merge(read_existing(path), incoming, head, now)
+    merged = {**merged, "card": key}
     save(path, merged)
     ids = [finding["id"] for finding in merged["findings"] if finding["decision"] is None]
     result = {"round": merged["round"], "ids": ids, "dropped": dropped}
+    if held:
+        result["held"] = held
     return result if known is None else {**result, "skipped": skipped}
 
 

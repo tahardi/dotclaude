@@ -1,0 +1,56 @@
+import os
+import unittest
+
+import yaml
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MODEL = os.path.join(REPO, ".maple", "trust-model.yaml")
+DOC = os.path.join(REPO, "docs", "security", "trust-model.md")
+
+
+def entry_text(section, name):
+    with open(MODEL) as f:
+        model = yaml.safe_load(f)
+
+    for entry in model[section]:
+        if entry.get("id") == name:
+            return " ".join(value for value in entry.values() if isinstance(value, str))
+
+    raise AssertionError(f"missing {name} in {section}")
+
+
+def bullet(prefix):
+    with open(DOC) as f:
+        lines = [line for line in f.read().splitlines() if line.startswith(prefix)]
+
+    if len(lines) != 1:
+        raise AssertionError(f"missing a {prefix} bullet")
+
+    return lines[0]
+
+
+class TestTrustModelDoc(unittest.TestCase):
+    def test_vm_skills_link(self):
+        # given
+        cases = [
+            ("install-script entry", lambda: entry_text("components", "install-script"),
+             ["Claude folder", "skills link", "repoint"]),
+            ("install-script bullet", lambda: bullet("- `install-script`:"),
+             ["Claude folder", "skills link", "repoint"]),
+            ("main-to-vm entry", lambda: entry_text("boundaries", "main-to-vm"), ["skills link", "repoint"]),
+            ("main-to-vm bullet", lambda: bullet("- `main-to-vm`:"), ["skills link", "repoint"]),
+        ]
+
+        for name, read, wants in cases:
+            with self.subTest(name):
+                # when
+                text = read()
+
+                # then
+                for want in wants:
+                    with self.subTest(f"{name}: {want}"):
+                        self.assertIn(want, text, f"missing {want!r} in the {name}")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -97,11 +97,18 @@ components:
       every PR matching enabled plugins and marketplaces to the list. Gap: the desktop loads whatever plugin version is
       installed until the audit runs
   - id: install-script
-    what: The script that links the desktop files and copies the VM files
-    trusted_with: Putting reviewed files in place, root-owned in the VM and linked on the desktop
+    what: >-
+      The script that links the desktop files, copies the VM files, and creates the VM user's own Claude folder with
+      a skills link into the root-owned copy
+    trusted_with: >-
+      Putting reviewed files in place, root-owned in the VM and linked on the desktop, and pointing the VM user's
+      skills folder at that root-owned copy
     limited_by: >-
       The VM user being unable to change the installed copy, the guard suite rerunning, and the audit checking
-      desktop links. Gap: the installed commit is not recorded
+      desktop links. Gap: the installed commit is not recorded. Gap: the skills link sits in the VM user's own Claude
+      folder, so anything in the VM running as dev outside a Claude tool call, such as a plugin hook, a helper
+      server, or a build script, can repoint it at a folder it controls, and sessions would load skills from there;
+      managed deny rules and the Bash sandbox's write list stop only a session's own tools
   - id: statusline
     what: The status bar script on the desktop and in the VM
     trusted_with: Drawing the model, branch, and usage from session data
@@ -199,10 +206,13 @@ boundaries:
       on the desktop merge PRs themselves, not pinned to the reviewed commit
   - id: main-to-vm
     between: [install-script, vm-settings, vm-sessions]
-    crosses: Settings, CLAUDE.md, skills, and the status bar, copied root-owned into the VM
+    crosses: >-
+      Settings, CLAUDE.md, skills, and the status bar, copied root-owned into the VM, with the skills reached through
+      a skills link in the VM user's own Claude folder
     checks: >-
-      The VM user cannot change them, and the guard suite reruns after any dotclaude change. Gap: the installed
-      commit is not recorded
+      The VM user cannot change the copied files, the install test checks the link's target, owner, and mode, and the
+      guard suite reruns after any dotclaude change. Gap: the installed commit is not recorded, and anything running
+      as dev outside a Claude tool call can repoint the skills link at a folder it controls
   - id: main-to-desktop
     between: [install-script, desktop-settings, desktop-claude]
     crosses: Symlinks into the main checkout, so whatever is checked out goes live, uncommitted edits included

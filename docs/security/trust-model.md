@@ -29,7 +29,7 @@ desktop sessions were agentic, and any change to the skill scripts is rated as i
 
 - `misled-vm-session`: a VM session steered by text, a plugin, or code it runs. It reaches the VM sessions, the skill
   scripts, and CI, and through PRs on dotclaude every part of the config, which takes effect only once Taylor merges.
-  It also reaches Maple, which reads the hook events and finding files it writes. It reaches the VM's saved memory, which it reads at start but cannot write with its own tools.
+  It also reaches Maple, which reads the hook events and finding files it writes. It reaches the VM's saved memory, which it reads at start but cannot write with its own tools. It reaches the lesson session, because every VM session can write the lesson folder through the vault gateway.
 - `public-reader`: anyone on the internet, who can read the public repo and open fork PRs. Reaches CI only.
 - `malicious-upstream`: a bad plugin, marketplace, GitHub Action, or the gitleaks module. Plugin code runs inside
   sessions, so it reaches what they reach, plus desktop Claude, CI, and Maple. On the desktop, plugin hooks and helper
@@ -56,6 +56,7 @@ through a merged PR.
   helper has no request timeout.
 - `maple-to-scripts`: Taylor's decisions. Only Maple records them, and the copy the VM's scripts read is written only by Maple over SSH. A session's own tools are refused on that copy by the managed deny rule, and the Bash sandbox has never granted its folder, and the managed settings pin the scripts to that folder. Gap: anything in the VM running as `dev` outside a Claude tool call can still rewrite the copy, because the folder is in `dev`'s home, and a session can point one command at another folder by setting the folder variable on that command.
 - `scripts-to-maple`: finding files. Maple schema-checks, caps, and shows them as text.
+- `vm-lessons-to-desktop`: lesson notes, the glossary, and learning records written through the vault gateway. The gateway stamps the VM mark and keeps Maple's frontmatter; Maple matches lesson paths to a pattern, shows links only from an allowlist, and schema-checks lesson blocks. Desktop lesson runs refuse VM-marked notes.
 - `vm-exits`: the vault socket and the hook events file. Checked by managed-only hooks, permissions, and MCP servers,
   connectors off, and allowed marketplaces only.
 
@@ -90,6 +91,7 @@ Any part that runs Claude can be misled, so its trust is a best effort and its l
 - `vm-sessions`: trusted with card work as a best effort. Limited by the VM wall, scoped short-lived tokens, and no
   merge or approve.
 - `vm-memory`: trusted with giving VM sessions reviewed lasting context as a best effort. Limited by managed deny rules on the folder, the VM sandbox's write list leaving it out, and the VM settings test checking both. Xena, not this repo, imports the reviewed memory at build and exports it hourly for Taylor's review. Gap: anything in the VM running as `dev` outside a Claude tool call can still write the folder, because it is in `dev`'s home. Gap: the memory plugin's own store is still writable by sessions.
+- `learn-session`: trusted with writing lesson text, quizzes, and tie-ins that Maple shows and grades, and adding learning records and glossary terms from Taylor's answers. Limited by the vault gateway's path rules, which keep each note's frontmatter and stamp the VM mark, Maple's lesson path pattern, link allowlist, and block checks, the lesson check script, and desktop lesson runs refusing VM-marked notes. Gap: every VM session can write the lesson folder, so lessons, the glossary, and the records are only as trusted as the least trusted VM session. Gap: nothing protects the answers file from VM sessions.
 - `desktop-claude`: trusted with interactive help as a best effort. Limited by prompt mode for anything outside the
   sandbox; sandboxed Bash runs without a prompt, bound by the sandbox, the network allowlist, and the deny rules.
 

@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import os
+import pwd
 import sys
 import tempfile
 import unittest
@@ -1456,17 +1457,26 @@ class TestFindingsPath(unittest.TestCase):
 
 class TestDecisionsPath(unittest.TestCase):
     def test_decisions_path(self):
-        default = os.path.expanduser("~/.config/maple/decisions")
+        home = pwd.getpwuid(os.getuid()).pw_dir
+        default = f"{home}/.config/maple/decisions"
         pinned = {"env": {"MAPLE_DECISIONS_DIR": "/m/decisions"}}
         cases = [
             ("default", None, {}, f"{default}/MPL-1.json", None),
             (
                 "the findings folder beside the default",
                 None,
-                {"MAPLE_FINDINGS_DIR": os.path.expanduser("~/.config/maple/findings")},
+                {"MAPLE_FINDINGS_DIR": f"{home}/.config/maple/findings"},
                 f"{default}/MPL-1.json",
                 None,
             ),
+            (
+                "the default under another HOME is refused",
+                None,
+                {"HOME": "/w", "MAPLE_FINDINGS_DIR": "/w/.config/maple/findings"},
+                None,
+                f"refusing decisions folder /w/.config/maple/decisions: only {default} is trusted",
+            ),
+            ("another HOME with no variable uses the real default", None, {"HOME": "/w"}, f"{default}/MPL-1.json", None),
             (
                 "another folder from the variable is refused",
                 None,

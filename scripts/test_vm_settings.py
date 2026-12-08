@@ -554,6 +554,7 @@ class TestVmSettings(unittest.TestCase):
             set(git),
             {prefix + "worktree remove *", prefix + "worktree prune", prefix + "branch -D *"},
         )
+        self.assertEqual([c for c in excluded if c.startswith("gh ")], ["gh pr merge --repo *"])
 
     def test_card_skill_runs_excluded_commands_as_listed(self):
         # given
@@ -568,7 +569,7 @@ class TestVmSettings(unittest.TestCase):
         self.assertEqual(bare, [], "running excluded git without hooks off")
         self.assertTrue(merges)
         for merge in merges:
-            self.assertIn("--repo", merge, f"letting {merge} run local git")
+            self.assertTrue(merge.startswith("`gh pr merge --repo "), f"letting {merge} run local git")
 
 
 if __name__ == "__main__":

@@ -12,9 +12,8 @@ assets:
       The desktop settings that keep desktop Claude in prompt mode with the sandbox on, no unsandboxed retries, the
       deny rules, the network allowlist, and the push-to-main hook. Sandboxed Bash runs without a prompt. git worktree
       remove, git worktree prune, and git branch -D run outside the sandbox only with git's hooks and file watcher
-      off. gh pr merge runs outside it, and the card skill passes --repo so it runs no local git. Gap: the
-      push-to-main hook never blocks, because grep rejects its pattern. Gap: a gh pr merge run without --repo still
-      runs local git outside the sandbox with hooks on
+      off. gh pr merge runs outside it only with --repo first, so it runs no local git. Gap: the push-to-main hook
+      never blocks, because grep rejects its pattern
     loss: Claude on the desktop gets Taylor's machine, keyring logins, vault, and secrets store
   - id: vm-exits
     what: >-
@@ -54,11 +53,11 @@ components:
       writes kept out of git hooks and config, and the network allowlist, which lets sandboxed commands download Jira
       attachments from Atlassian's shared media host; sandboxed Bash runs without a prompt; git worktree remove,
       git worktree prune, and git branch -D run outside the sandbox only with git's hooks and file watcher off, and
-      gh pr merge runs outside it, which the card skill runs with --repo so no local git runs
+      gh pr merge runs outside it only with --repo first, so no local git runs
     limited_by: >-
       Taylor's review of every PR that changes it, and the audit flagging any desktop setting that allows more. Gap:
       the media host is shared by every Atlassian site, so it also accepts uploads to other sites, and attachments
-      from any Jira author reach sessions (MPL-445). Gap: a gh pr merge run without --repo still runs local git outside the sandbox with hooks on
+      from any Jira author reach sessions (MPL-445).
   - id: vm-settings
     what: The VM managed settings and MCP list, installed root-owned in /etc/claude-code
     trusted_with: >-

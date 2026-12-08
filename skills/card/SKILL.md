@@ -489,16 +489,16 @@ waiting for Apply decisions in Maple. Never apply them here.
      blocks the merge, and stop.
    - The sandbox mounts `.git` read-only, so the worktree removal, prune, branch delete, and merge run outside it.
      Run each as its own Bash call from the main repo root, in exactly the form written here: no `cd ... &&`, no `;`
-     or `&&` chaining, no `-C`. The sandbox exclusion matches only that exact form, and its `-c` options turn off
-     git's hooks and file watcher, so settings planted by a sandboxed command cannot run code there.
+     or `&&` chaining, no `-C`. The sandbox exclusion matches only that exact form. Its `-c` options turn off git's
+     hooks and file watcher, so hooks or a file watcher planted by a sandboxed command do not run there.
    - Remove the worktree: run
      `git -c core.hooksPath=/dev/null -c core.fsmonitor=false worktree remove <worktree path>` from the main repo
      checkout. If it has uncommitted changes, stop and tell the user. Never pass `--force`. Then run
      `git -c core.hooksPath=/dev/null -c core.fsmonitor=false worktree prune`.
    - Run `gh repo view --json nameWithOwner,squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllowed`. Run
-     `gh pr merge <number> --repo <nameWithOwner> --delete-branch` with `--squash` if allowed, else `--merge`, else
-     `--rebase`. With `--repo`, gh runs no local git and deletes only the remote branch. Never use `--admin` or
-     `--auto`.
+     `gh pr merge --repo <nameWithOwner> <number> --delete-branch` with `--squash` if allowed, else `--merge`, else
+     `--rebase`. `--repo` comes first because the exclusion matches only that form. With `--repo`, gh runs no local
+     git and deletes only the remote branch. Never use `--admin` or `--auto`.
    - If `git branch --list <branch>` prints anything, run
      `git -c core.hooksPath=/dev/null -c core.fsmonitor=false branch -D <branch>`.
    - Confirm both branches are gone: `git branch --list <branch>` and `git ls-remote --heads origin <branch>` print

@@ -151,7 +151,7 @@
       "git -c core.hooksPath=/dev/null -c core.fsmonitor=false worktree remove *",
       "git -c core.hooksPath=/dev/null -c core.fsmonitor=false worktree prune",
       "git -c core.hooksPath=/dev/null -c core.fsmonitor=false branch -D *",
-      "gh pr merge *"
+      "gh pr merge --repo *"
     ],
     "failIfUnavailable": true,
     "filesystem": {

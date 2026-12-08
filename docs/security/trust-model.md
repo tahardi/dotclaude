@@ -10,9 +10,11 @@ desktop sessions were agentic, and any change to the skill scripts is rated as i
 
 - `desktop-guardrails`: the desktop settings that keep desktop Claude in prompt mode, with the sandbox, deny rules,
   network allowlist, and push-to-main hook. Sandboxed Bash runs without a prompt. `git worktree remove`,
-  `git worktree prune`, and `git branch -D` run outside the sandbox only with git's hooks and file watcher off, and
-  `gh pr merge --repo` runs outside it without local git. If lost, Claude on the desktop gets Taylor's
-  machine, logins, vault, and secrets store. Gap: the push-to-main hook never blocks, because grep rejects its pattern.
+  `git worktree prune`, and `git branch -D` run outside the sandbox only with git's hooks and file watcher off.
+  `gh pr merge` runs outside it, and the card skill passes `--repo` so it runs no local git. If lost, Claude on the
+  desktop gets Taylor's machine, logins, vault, and secrets store. Gap: the push-to-main hook never blocks, because
+  grep rejects its pattern. Gap: a `gh pr merge` run without `--repo` still runs local git outside the sandbox with
+  hooks on.
 - `vm-exits`: the parts of the VM settings that open a path out of the VM, such as MCP servers, hooks, folders the
   desktop reads, connectors, and marketplaces. If lost, a VM session reaches the desktop, the full vault, or
   claude.ai connectors.

@@ -441,6 +441,14 @@ class TestWrite(unittest.TestCase):
 
         untrusted = [
             (
+                "a decision with no decisions file does not hold back its repeat",
+                old_file([stored("F1", decision=DECIDED)]),
+                None,
+                [item()],
+                file(2, [stored("F1")]),
+                {"round": 2, "ids": ["F1"], "dropped": 0},
+            ),
+            (
                 "a decision only in the findings file does not hold back its repeat",
                 old_file([stored("F1", decision=DECIDED)]),
                 [],
@@ -527,18 +535,23 @@ class TestWrite(unittest.TestCase):
                     self.assertEqual(got, want_summary)
                     self.assertEqual(os.listdir(folder), [f"{KEY}.json"])
 
-        trusted_elsewhere = "a decisions folder other than the trusted one"
         errors = [
-            ("a decisions file that is not valid JSON", "{", f"reading decisions: {KEY}.json: not valid JSON"),
+            ("a decisions file that is not valid JSON", None, "{", f"reading decisions: {KEY}.json: not valid JSON"),
             (
                 "a decisions file that is not a list",
+                None,
                 json.dumps({"id": "F1"}),
                 f"reading decisions: {KEY}.json: not a decisions file",
             ),
-            (trusted_elsewhere, json.dumps([]), "refusing decisions folder {folder}: only /m/decisions is trusted"),
+            (
+                "a decisions folder other than the trusted one",
+                Path("/m/decisions"),
+                json.dumps([]),
+                "refusing decisions folder {folder}: only /m/decisions is trusted",
+            ),
         ]
 
-        for name, decisions_text, want_error in errors:
+        for name, trusted_folder, decisions_text, want_error in errors:
             with self.subTest(name):
                 # given
                 existing = json.dumps(old_file([stored("F1", decision=DECIDED)]))
@@ -552,7 +565,7 @@ class TestWrite(unittest.TestCase):
                     mock.patch.object(
                         findings,
                         "trusted_decisions_folder",
-                        return_value=Path("/m/decisions" if name == trusted_elsewhere else decisions_folder),
+                        return_value=trusted_folder or Path(decisions_folder),
                     ),
                 ):
                     path = os.path.join(folder, f"{KEY}.json")

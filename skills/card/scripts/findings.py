@@ -2,6 +2,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -47,9 +48,19 @@ def session_can_write(folder: Path) -> bool:
     probe = folder / f".write-probe.{os.getpid()}"
     try:
         probe.touch()
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return session_can_change_mode(folder)
+    probe.unlink(missing_ok=True)
+    return True
+
+
+def session_can_change_mode(folder: Path) -> bool:
+    try:
+        os.chmod(folder, stat.S_IMODE(folder.stat().st_mode))
     except OSError:
         return False
-    probe.unlink(missing_ok=True)
     return True
 
 

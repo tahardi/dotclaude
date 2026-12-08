@@ -1,4 +1,5 @@
 import contextlib
+import errno
 import io
 import json
 import os
@@ -1173,14 +1174,15 @@ def run_main(args, existing, decisions=None):
         environ = {"MAPLE_FINDINGS_DIR": folder, "MAPLE_DECISIONS_DIR": decisions_folder}
         if decisions is not None:
             Path(decisions_folder, f"{KEY}.json").write_text(json.dumps(decisions))
-        os.chmod(decisions_folder, 0o500)
         path = os.path.join(folder, f"{KEY}.json")
         if existing is not None:
             with open(path, "w") as handle:
                 handle.write(existing if isinstance(existing, str) else json.dumps(existing))
         with mock.patch.dict(os.environ, environ), mock.patch.object(
             sys, "argv", ["findings.py", *args]
-        ), mock.patch.object(findings, "now", return_value=NOW):
+        ), mock.patch.object(findings, "now", return_value=NOW), mock.patch.object(
+            findings, "session_can_write", return_value=False
+        ):
             with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
                 try:
                     findings.main()
@@ -1482,48 +1484,62 @@ class TestDecisionsPath(unittest.TestCase):
                 self.assertEqual(str(got), want)
 
     def test_decisions_path_checks_the_folder_from_the_environment(self):
+        decisions = {"MAPLE_DECISIONS_DIR": "decisions"}
+        beside = {"MAPLE_FINDINGS_DIR": "findings"}
         cases = [
-            ("a writable folder from the variable", "MAPLE_DECISIONS_DIR", "decisions", False, True),
-            ("a read-only folder from the variable", "MAPLE_DECISIONS_DIR", "decisions", True, False),
-            ("a writable folder beside the findings folder", "MAPLE_FINDINGS_DIR", "findings", False, True),
-            ("a read-only folder beside the findings folder", "MAPLE_FINDINGS_DIR", "findings", True, False),
-            ("a missing folder is left to the reader", "MAPLE_DECISIONS_DIR", "gone", False, False),
+            ("a writable folder from the variable", decisions, False, False, None),
+            ("a folder sealed by its owner from the variable", decisions, True, False, None),
+            ("a read-only mount from the variable", decisions, True, True, "decisions"),
+            ("a writable folder beside the findings folder", beside, False, False, None),
+            ("a folder sealed by its owner beside the findings folder", beside, True, False, None),
+            ("a read-only mount beside the findings folder", beside, True, True, "decisions"),
+            (
+                "an empty variable with a writable folder beside the findings folder",
+                {"MAPLE_DECISIONS_DIR": "", **beside},
+                False,
+                False,
+                None,
+            ),
+            ("a missing folder is left to the reader", {"MAPLE_DECISIONS_DIR": "gone"}, False, False, "gone"),
         ]
 
-        for name, variable, subfolder, seal, want_refusal in cases:
+        for name, env, seal, read_only_mount, want in cases:
             with self.subTest(name), tempfile.TemporaryDirectory() as directory:
                 # given
-                decisions = Path(directory) / "decisions"
-                decisions.mkdir()
-                if variable == "MAPLE_FINDINGS_DIR":
-                    (Path(directory) / "findings").mkdir()
+                folder = Path(directory) / "decisions"
+                folder.mkdir()
+                (Path(directory) / "findings").mkdir()
                 if seal:
-                    decisions.chmod(0o500)
+                    folder.chmod(0o500)
                 environ = {
                     key: value
                     for key, value in os.environ.items()
                     if key not in ("MAPLE_DECISIONS_DIR", "MAPLE_FINDINGS_DIR")
                 }
-                environ[variable] = str(Path(directory) / subfolder)
+                environ.update({key: str(Path(directory) / value) if value else "" for key, value in env.items()})
+                mount = OSError(errno.EROFS, "Read-only file system")
+                chmod = mock.patch.object(findings.os, "chmod", side_effect=mount)
 
                 # when
-                with mock.patch.dict(os.environ, environ, clear=True):
-                    if want_refusal:
+                with (
+                    mock.patch.dict(os.environ, environ, clear=True),
+                    chmod if read_only_mount else contextlib.nullcontext(),
+                ):
+                    if want is None:
                         with self.assertRaises(ValueError) as raised:
                             findings.decisions_path("MPL-1")
                     else:
                         got = findings.decisions_path("MPL-1")
 
                 # then
-                if want_refusal:
+                if want is None:
                     self.assertEqual(
                         str(raised.exception),
-                        f"refusing decisions folder {decisions}: this session can write it",
+                        f"refusing decisions folder {folder}: this session can write it",
                     )
                 else:
-                    want_folder = Path(directory) / ("gone" if subfolder == "gone" else "decisions")
-                    self.assertEqual(got, want_folder / "MPL-1.json")
-
+                    self.assertEqual(got, Path(directory) / want / "MPL-1.json")
+                self.assertEqual(list(folder.iterdir()), [])
 
 TRUSTED_IDENTITY = {"kind": "code", "class": "xss", "file": "a.ts", "hash": "0123456789abcdef"}
 FOLDER = object()
@@ -1741,10 +1757,12 @@ class TestTrustedDecisions(unittest.TestCase):
                     (Path(directory) / "MPL-1.json").mkdir()
                 elif content is not None:
                     (Path(directory) / "MPL-1.json").write_text(content)
-                os.chmod(directory, 0o500)
 
                 # when
-                with mock.patch.dict(os.environ, {"MAPLE_DECISIONS_DIR": directory}):
+                with (
+                    mock.patch.dict(os.environ, {"MAPLE_DECISIONS_DIR": directory}),
+                    mock.patch.object(findings, "session_can_write", return_value=False),
+                ):
                     if want_error is None:
                         got = findings.read_decisions("MPL-1")
                     else:

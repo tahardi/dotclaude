@@ -635,7 +635,6 @@ class TestMain(unittest.TestCase):
                     (Path(store) / "MPL-340.json").write_text(stored)
                 if decided_by_maple is not None:
                     (Path(decisions) / "MPL-340.json").write_text(decided_by_maple)
-                os.chmod(decisions, 0o500)
                 argv = ["trust_model.py", *[{"DIR": directory, "BASE": base}.get(arg, arg) for arg in args]]
                 stdout, stderr = io.StringIO(), io.StringIO()
 
@@ -643,6 +642,7 @@ class TestMain(unittest.TestCase):
                 with (
                     contextlib.chdir(directory),
                     mock.patch.dict(os.environ, {"MAPLE_FINDINGS_DIR": store, "MAPLE_DECISIONS_DIR": decisions}),
+                    mock.patch.object(trust_model.findings, "session_can_write", return_value=False),
                     mock.patch("sys.argv", argv),
                     contextlib.redirect_stdout(stdout),
                     contextlib.redirect_stderr(stderr),

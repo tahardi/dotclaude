@@ -221,8 +221,9 @@ boundaries:
       Maple alone records decisions, and the copy the VM's scripts read is written only by Maple over SSH. A
       session's own tools are refused on that copy by the managed deny rule, and the Bash sandbox has never granted
       its folder, and the managed settings pin the scripts to that folder. The scripts refuse a decisions folder the
-      current process can write, so the folder variable cannot be aimed at one. Gap: anything in the VM running as
-      dev outside a Claude tool call can still rewrite the copy, because the folder is in dev's home
+      current process can write or change the mode of, so the folder variable cannot be aimed at one, even one the
+      session sealed itself. Gap: anything in the VM running as dev outside a Claude tool call can still rewrite the
+      copy, because the folder is in dev's home
   - id: scripts-to-maple
     between: [skill-scripts, maple]
     crosses: Finding files that Maple reads and shows

@@ -128,8 +128,8 @@ components:
       the reviewed memory at build and exports it hourly for Taylor's review. Gap: anything in the VM running as dev
       outside a Claude tool call can still write the folder, because it is in dev's home. The managed rules also
       refuse the memory plugin's write tools, by their names in the pinned 13.28.0 and in later versions, and session
-      writes to its store. Gap: the plugin's own capture runs in its hooks and worker outside any tool call, so a session can still
-      influence what gets stored by what it says
+      writes to its store. Gap: the plugin's own capture runs in its hooks and worker outside any tool call, so a
+      session can still influence what gets stored by what it says
   - id: desktop-claude
     what: Claude on the desktop in prompt mode, which follows the desktop copy of this config
     trusted_with: Interactive help, as a best effort

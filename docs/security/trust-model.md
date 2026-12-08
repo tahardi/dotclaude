@@ -54,7 +54,7 @@ through a merged PR.
 - `sessions-to-scripts`: finding JSON, card text, review threads, and scanned files. Checked by schema and length
   checks, card key patterns, summaries passed through files, and models read from the base commit. Gap: the Jira
   helper has no request timeout.
-- `maple-to-scripts`: Taylor's decisions. Only Maple records them, and the copy the VM's scripts read is written only by Maple over SSH. A session's own tools are refused on that copy by the managed deny rule, and the Bash sandbox has never granted its folder, and the managed settings pin the scripts to that folder. Gap: anything in the VM running as `dev` outside a Claude tool call can still rewrite the copy, because the folder is in `dev`'s home, and a session can point one command at another folder by setting the folder variable on that command.
+- `maple-to-scripts`: Taylor's decisions. Only Maple records them, and the copy the VM's scripts read is written only by Maple over SSH. A session's own tools are refused on that copy by the managed deny rule, and the Bash sandbox has never granted its folder, and the managed settings pin the scripts to that folder. The scripts refuse a decisions folder the current process can write, so the folder variable cannot be aimed at one. Gap: anything in the VM running as `dev` outside a Claude tool call can still rewrite the copy, because the folder is in `dev`'s home.
 - `scripts-to-maple`: finding files. Maple schema-checks, caps, and shows them as text.
 - `vm-exits`: the vault socket and the hook events file. Checked by managed-only hooks, permissions, and MCP servers,
   connectors off, and allowed marketplaces only.

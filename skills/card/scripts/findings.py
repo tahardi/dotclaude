@@ -43,11 +43,24 @@ def findings_path(key: str) -> Path:
     return Path(folder) / f"{key}.json"
 
 
+def session_can_write(folder: Path) -> bool:
+    probe = folder / f".write-probe.{os.getpid()}"
+    try:
+        probe.touch()
+    except OSError:
+        return False
+    probe.unlink(missing_ok=True)
+    return True
+
+
 def decisions_path(key: str) -> Path:
     folder = os.environ.get("MAPLE_DECISIONS_DIR")
+    from_env = bool(folder) or bool(os.environ.get("MAPLE_FINDINGS_DIR"))
     if not folder:
         findings_dir = os.environ.get("MAPLE_FINDINGS_DIR") or os.path.expanduser("~/.config/maple/findings")
         folder = str(Path(findings_dir).parent / "decisions")
+    if from_env and session_can_write(Path(folder)):
+        raise ValueError(f"refusing decisions folder {folder}: this session can write it")
     return Path(folder) / f"{key}.json"
 
 

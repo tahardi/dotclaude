@@ -1173,6 +1173,7 @@ def run_main(args, existing, decisions=None):
         environ = {"MAPLE_FINDINGS_DIR": folder, "MAPLE_DECISIONS_DIR": decisions_folder}
         if decisions is not None:
             Path(decisions_folder, f"{KEY}.json").write_text(json.dumps(decisions))
+        os.chmod(decisions_folder, 0o500)
         path = os.path.join(folder, f"{KEY}.json")
         if existing is not None:
             with open(path, "w") as handle:
@@ -1480,6 +1481,49 @@ class TestDecisionsPath(unittest.TestCase):
                 # then
                 self.assertEqual(str(got), want)
 
+    def test_decisions_path_checks_the_folder_from_the_environment(self):
+        cases = [
+            ("a writable folder from the variable", "MAPLE_DECISIONS_DIR", "decisions", False, True),
+            ("a read-only folder from the variable", "MAPLE_DECISIONS_DIR", "decisions", True, False),
+            ("a writable folder beside the findings folder", "MAPLE_FINDINGS_DIR", "findings", False, True),
+            ("a read-only folder beside the findings folder", "MAPLE_FINDINGS_DIR", "findings", True, False),
+            ("a missing folder is left to the reader", "MAPLE_DECISIONS_DIR", "gone", False, False),
+        ]
+
+        for name, variable, subfolder, seal, want_refusal in cases:
+            with self.subTest(name), tempfile.TemporaryDirectory() as directory:
+                # given
+                decisions = Path(directory) / "decisions"
+                decisions.mkdir()
+                if variable == "MAPLE_FINDINGS_DIR":
+                    (Path(directory) / "findings").mkdir()
+                if seal:
+                    decisions.chmod(0o500)
+                environ = {
+                    key: value
+                    for key, value in os.environ.items()
+                    if key not in ("MAPLE_DECISIONS_DIR", "MAPLE_FINDINGS_DIR")
+                }
+                environ[variable] = str(Path(directory) / subfolder)
+
+                # when
+                with mock.patch.dict(os.environ, environ, clear=True):
+                    if want_refusal:
+                        with self.assertRaises(ValueError) as raised:
+                            findings.decisions_path("MPL-1")
+                    else:
+                        got = findings.decisions_path("MPL-1")
+
+                # then
+                if want_refusal:
+                    self.assertEqual(
+                        str(raised.exception),
+                        f"refusing decisions folder {decisions}: this session can write it",
+                    )
+                else:
+                    want_folder = Path(directory) / ("gone" if subfolder == "gone" else "decisions")
+                    self.assertEqual(got, want_folder / "MPL-1.json")
+
 
 TRUSTED_IDENTITY = {"kind": "code", "class": "xss", "file": "a.ts", "hash": "0123456789abcdef"}
 FOLDER = object()
@@ -1697,6 +1741,7 @@ class TestTrustedDecisions(unittest.TestCase):
                     (Path(directory) / "MPL-1.json").mkdir()
                 elif content is not None:
                     (Path(directory) / "MPL-1.json").write_text(content)
+                os.chmod(directory, 0o500)
 
                 # when
                 with mock.patch.dict(os.environ, {"MAPLE_DECISIONS_DIR": directory}):

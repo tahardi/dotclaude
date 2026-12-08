@@ -635,6 +635,7 @@ class TestMain(unittest.TestCase):
                     (Path(store) / "MPL-340.json").write_text(stored)
                 if decided_by_maple is not None:
                     (Path(decisions) / "MPL-340.json").write_text(decided_by_maple)
+                os.chmod(decisions, 0o500)
                 argv = ["trust_model.py", *[{"DIR": directory, "BASE": base}.get(arg, arg) for arg in args]]
                 stdout, stderr = io.StringIO(), io.StringIO()
 

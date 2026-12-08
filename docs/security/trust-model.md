@@ -48,7 +48,7 @@ through a merged PR.
 - `pr-to-main`: PRs from VM sessions and forks, then the merge. Checked by the main ruleset and its required checks,
   pinned actions, a read-only token, and Taylor merging the reviewed commit from Maple. Gaps: 0 approvals are
   required, and until Xena runs, card sessions on the desktop merge PRs themselves, not pinned to the reviewed commit.
-- `main-to-vm`: files copied root-owned into the VM, with skills reached through a skills link in the VM user's own Claude folder. The VM user cannot change the copied files, the install test checks the link's target, owner, and mode, and the guard suite reruns. Gap: the installed commit is not recorded, and anything running as the VM user outside a Claude tool call can repoint the skills link at a folder it controls.
+- `main-to-vm`: files copied root-owned into the VM, with skills reached through a skills link in the VM user's own Claude folder. The VM user cannot change the copied files, the install test checks the link's target and the Claude folder's owner and mode, and the guard suite reruns. Gap: the installed commit is not recorded, and anything running as the VM user outside a Claude tool call can repoint the skills link at a folder it controls.
 - `main-to-desktop`: symlinks into the main checkout. The audit reports local changes and unpushed commits.
 - `sessions-to-scripts`: finding JSON, card text, review threads, and scanned files. Checked by schema and length
   checks, card key patterns, summaries passed through files, and models read from the base commit. Gap: the Jira
@@ -102,11 +102,7 @@ Any part that runs Claude can be misled, so its trust is a best effort and its l
 
 ## Build, Deploy, and Monitor
 
-Built with `make pre-pr` and GitHub Actions on every PR and push to main, with pinned actions and weekly Dependabot
-updates for actions; the gitleaks pin is not kept current. The desktop links to the main checkout and goes live at a
-pull; the VM copies files root-owned at build time and makes the VM user's own Claude folder with a skills link into that copy; neither records the installed commit. Watched by `/audit`, the
-plugin drift check, the guard suite, the security pass reading this model from the base commit, and the desktop
-command log.
+Built with `make pre-pr` and GitHub Actions on every PR and push to main, with pinned actions and weekly Dependabot updates for actions; the gitleaks pin is not kept current. The desktop links to the main checkout and goes live at a pull; the VM copies files root-owned at build time and makes the VM user's own Claude folder with a skills link into that copy; neither records the installed commit. Watched by `/audit`, the plugin drift check, the guard suite, the security pass reading this model from the base commit, and the desktop command log.
 
 ## Accepted Risks
 

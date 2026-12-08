@@ -29,6 +29,21 @@ def bullet(prefix):
     return lines[0]
 
 
+def paragraph(heading):
+    with open(DOC) as f:
+        lines = f.read().splitlines()
+
+    if heading not in lines:
+        raise AssertionError(f"missing the {heading} section")
+
+    start = lines.index(heading) + 1
+    while start < len(lines) and not lines[start]:
+        start += 1
+
+    end = next((i for i in range(start, len(lines)) if not lines[i]), len(lines))
+    return " ".join(lines[start:end])
+
+
 class TestTrustModelDoc(unittest.TestCase):
     def test_vm_skills_link(self):
         # given
@@ -39,6 +54,8 @@ class TestTrustModelDoc(unittest.TestCase):
              ["Claude folder", "skills link", "repoint"]),
             ("main-to-vm entry", lambda: entry_text("boundaries", "main-to-vm"), ["skills link", "repoint"]),
             ("main-to-vm bullet", lambda: bullet("- `main-to-vm`:"), ["skills link", "repoint"]),
+            ("claude-config asset", lambda: entry_text("assets", "claude-config"), ["skills link", "repoint"]),
+            ("build paragraph", lambda: paragraph("## Build, Deploy, and Monitor"), ["skills link"]),
         ]
 
         for name, read, wants in cases:

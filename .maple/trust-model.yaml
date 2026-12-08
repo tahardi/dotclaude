@@ -23,7 +23,8 @@ assets:
   - id: claude-config
     what: >-
       The instructions and skills every session follows, on the desktop and in the VM; VM changes arrive only
-      through a merged PR and a reinstall
+      through a merged PR and a reinstall. Gap: anything in the VM running as dev outside a Claude tool call can
+      repoint the skills link, so sessions load skills no PR reviewed
     loss: Every session follows bad instructions, such as skipping the security pass or trusting VM-written notes
   - id: plugin-allowlist
     what: The pinned plugins and marketplaces for desktop and VM, with cloud and telemetry features off
@@ -210,9 +211,10 @@ boundaries:
       Settings, CLAUDE.md, skills, and the status bar, copied root-owned into the VM, with the skills reached through
       a skills link in the VM user's own Claude folder
     checks: >-
-      The VM user cannot change the copied files, the install test checks the link's target, owner, and mode, and the
-      guard suite reruns after any dotclaude change. Gap: the installed commit is not recorded, and anything running
-      as dev outside a Claude tool call can repoint the skills link at a folder it controls
+      The VM user cannot change the copied files, the install test checks the link's target and the Claude folder's
+      owner and mode, and the guard suite reruns after any dotclaude change. Gap: the installed commit is not
+      recorded, and anything running as dev outside a Claude tool call can repoint the skills link at a folder it
+      controls
   - id: main-to-desktop
     between: [install-script, desktop-settings, desktop-claude]
     crosses: Symlinks into the main checkout, so whatever is checked out goes live, uncommitted edits included

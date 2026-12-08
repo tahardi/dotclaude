@@ -87,9 +87,8 @@ Any part that runs Claude can be misled, so its trust is a best effort and its l
   and the audit. Gap: the installed commit is not recorded.
 - `statusline`: trusted with drawing session data. Limited by being read-only with the session's own rights.
 - `ci`: trusted with running the checks on every PR. Limited by a read-only token, no secrets, and pinned actions.
-- `vm-sessions`: trusted with card work as a best effort. Limited by the VM wall, scoped short-lived tokens, and no
-  merge or approve.
-- `vm-memory`: trusted with giving VM sessions reviewed lasting context as a best effort. Limited by managed deny rules on the folder, the VM sandbox's write list leaving it out, and the VM settings test checking both. Xena, not this repo, imports the reviewed memory at build and exports it hourly for Taylor's review. Gap: anything in the VM running as `dev` outside a Claude tool call can still write the folder, because it is in `dev`'s home. Gap: the memory plugin's own store is still writable by sessions.
+- `vm-sessions`: trusted with card work as a best effort. Limited by the VM wall, scoped short-lived tokens, no merge or approve, and managed deny rules that stop session tools from writing instruction files and Claude folders beside the code. Gap: anything in the VM running as `dev` outside a Claude tool call can still write those files.
+- `vm-memory`: trusted with giving VM sessions reviewed lasting context as a best effort. Limited by managed deny rules on the folder, the VM sandbox's write list leaving it out, and the VM settings test checking both. Xena, not this repo, imports the reviewed memory at build and exports it hourly for Taylor's review. Gap: anything in the VM running as `dev` outside a Claude tool call can still write the folder, because it is in `dev`'s home. The managed rules also refuse the memory plugin's save tools and session writes to its store. Gap: the plugin's own capture runs in its hooks and worker outside any tool call, so a session can still influence what gets stored by what it says.
 - `desktop-claude`: trusted with interactive help as a best effort. Limited by prompt mode for anything outside the
   sandbox; sandboxed Bash runs without a prompt, bound by the sandbox, the network allowlist, and the deny rules.
 

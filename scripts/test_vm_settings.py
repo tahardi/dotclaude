@@ -44,6 +44,7 @@ EVENTS = ["UserPromptSubmit", "Stop", "SessionStart", "Notification"]
 XENA = "home/dev/.xena"
 DECISIONS = "home/dev/.local/state/maple/decisions"
 MEMORY = "home/dev/.claude/projects"
+MEM = "home/dev/.claude-mem"
 
 
 def reaches(path, protected):
@@ -82,6 +83,7 @@ class TestVmSettings(unittest.TestCase):
             self.assertFalse(reaches(path, XENA), f"writing Xena state through {path}")
             self.assertFalse(reaches(path, DECISIONS), f"forging decisions through {path}")
             self.assertFalse(reaches(path, MEMORY), f"planting memory through {path}")
+            self.assertFalse(reaches(path, MEM), f"writing the memory store through {path}")
         self.assertNotIn("strictAllowlist", sandbox["network"])
         self.assertNotIn("allowManagedDomainsOnly", sandbox["network"])
         for key in [
@@ -122,7 +124,7 @@ class TestVmSettings(unittest.TestCase):
             "unpinning the decisions folder",
         )
         for rule in deny:
-            self.assertRegex(rule, r"^[A-Za-z]+\(.+\)$")
+            self.assertRegex(rule, r"^([A-Za-z]+\(.+\)|mcp__[A-Za-z0-9_-]+__[A-Za-z0-9_*-]+)$")
         for rule in [
             "Bash(rm -rf /*)",
             "Bash(rm -rf ~*)",
@@ -167,6 +169,51 @@ class TestVmSettings(unittest.TestCase):
         self.assertEqual(set(settings["enabledPlugins"]), {p["name"] for p in plugins})
         self.assertTrue(all(v is True for v in settings["enabledPlugins"].values()))
         self.assertEqual(marketplaces, {p["source"].removeprefix("github:") for p in plugins})
+
+    def test_memory_plugin_writes_are_denied(self):
+        # given
+        settings = read_json(VM_MANAGED)
+
+        # when
+        deny = settings["permissions"]["deny"]
+
+        # then
+        for rule in [
+            "mcp__plugin_claude-mem_mcp-search__save_memory",
+            "mcp__plugin_claude-mem_mcp-search__work_state_write",
+            "Edit(//home/dev/.claude-mem/**)",
+        ]:
+            self.assertIn(rule, deny)
+        for tool in [
+            "mcp__plugin_claude-mem_mcp-search__search",
+            "mcp__plugin_claude-mem_mcp-search__get_observations",
+            "mcp__plugin_claude-mem_mcp-search__timeline",
+            "mcp__plugin_claude-mem_mcp-search__session_start_context",
+        ]:
+            self.assertNotIn(tool, deny, "keeping reviewed memory readable")
+        for rule in [
+            "mcp__plugin_claude-mem_mcp-search",
+            "mcp__plugin_claude-mem_mcp-search__*",
+            "mcp__*",
+        ]:
+            self.assertNotIn(rule, deny)
+
+    def test_code_folder_instruction_writes_are_denied(self):
+        # given
+        settings = read_json(VM_MANAGED)
+
+        # when
+        deny = settings["permissions"]["deny"]
+
+        # then
+        for rule in [
+            "Edit(**/CLAUDE.md)",
+            "Edit(**/CLAUDE.local.md)",
+            "Edit(**/AGENTS.md)",
+            "Edit(**/.claude/**)",
+            "Edit(**/.claude/loop.md)",
+        ]:
+            self.assertIn(rule, deny)
 
     def test_deny_rules_avoid_legacy_prefix(self):
         # given

@@ -3,6 +3,7 @@ import errno
 import io
 import json
 import os
+import stat
 import sys
 import tempfile
 import unittest
@@ -1509,8 +1510,7 @@ class TestDecisionsPath(unittest.TestCase):
                 folder = Path(directory) / "decisions"
                 folder.mkdir()
                 (Path(directory) / "findings").mkdir()
-                if seal:
-                    folder.chmod(0o500)
+                folder.chmod(0o500 if seal else 0o700)
                 environ = {
                     key: value
                     for key, value in os.environ.items()
@@ -1535,11 +1535,13 @@ class TestDecisionsPath(unittest.TestCase):
                 if want is None:
                     self.assertEqual(
                         str(raised.exception),
-                        f"refusing decisions folder {folder}: this session can write it",
+                        f"refusing decisions folder {folder}: this session can write it or change its mode",
                     )
                 else:
                     self.assertEqual(got, Path(directory) / want / "MPL-1.json")
                 self.assertEqual(list(folder.iterdir()), [])
+                self.assertEqual(stat.S_IMODE(folder.stat().st_mode), 0o500 if seal else 0o700)
+
 
 TRUSTED_IDENTITY = {"kind": "code", "class": "xss", "file": "a.ts", "hash": "0123456789abcdef"}
 FOLDER = object()

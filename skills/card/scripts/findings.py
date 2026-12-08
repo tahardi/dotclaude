@@ -71,7 +71,7 @@ def decisions_path(key: str) -> Path:
         findings_dir = os.environ.get("MAPLE_FINDINGS_DIR") or os.path.expanduser("~/.config/maple/findings")
         folder = str(Path(findings_dir).parent / "decisions")
     if from_env and session_can_write(Path(folder)):
-        raise ValueError(f"refusing decisions folder {folder}: this session can write it")
+        raise ValueError(f"refusing decisions folder {folder}: this session can write it or change its mode")
     return Path(folder) / f"{key}.json"
 
 

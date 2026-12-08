@@ -527,6 +527,49 @@ class TestWrite(unittest.TestCase):
                     self.assertEqual(got, want_summary)
                     self.assertEqual(os.listdir(folder), [f"{KEY}.json"])
 
+        trusted_elsewhere = "a decisions folder other than the trusted one"
+        errors = [
+            ("a decisions file that is not valid JSON", "{", f"reading decisions: {KEY}.json: not valid JSON"),
+            (
+                "a decisions file that is not a list",
+                json.dumps({"id": "F1"}),
+                f"reading decisions: {KEY}.json: not a decisions file",
+            ),
+            (trusted_elsewhere, json.dumps([]), "refusing decisions folder {folder}: only /m/decisions is trusted"),
+        ]
+
+        for name, decisions_text, want_error in errors:
+            with self.subTest(name):
+                # given
+                existing = json.dumps(old_file([stored("F1", decision=DECIDED)]))
+                with (
+                    tempfile.TemporaryDirectory() as folder,
+                    tempfile.TemporaryDirectory() as decisions_folder,
+                    mock.patch.dict(
+                        os.environ,
+                        {"MAPLE_FINDINGS_DIR": folder, "MAPLE_DECISIONS_DIR": decisions_folder},
+                    ),
+                    mock.patch.object(
+                        findings,
+                        "trusted_decisions_folder",
+                        return_value=Path("/m/decisions" if name == trusted_elsewhere else decisions_folder),
+                    ),
+                ):
+                    path = os.path.join(folder, f"{KEY}.json")
+                    with open(path, "w") as handle:
+                        handle.write(existing)
+                    Path(decisions_folder, f"{KEY}.json").write_text(decisions_text)
+
+                    # when
+                    with self.assertRaises(ValueError) as raised:
+                        findings.write(KEY, HEAD, [item()], NOW)
+
+                    # then
+                    self.assertEqual(str(raised.exception), want_error.format(folder=decisions_folder))
+                    with open(path) as handle:
+                        self.assertEqual(handle.read(), existing)
+                    self.assertEqual(os.listdir(folder), [f"{KEY}.json"])
+
 
 def parsed(**changes):
     return findings.parse([item(**changes)])[0]

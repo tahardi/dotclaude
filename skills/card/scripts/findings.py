@@ -436,7 +436,13 @@ def write(key: str, head: str, items: object, now: str, known: tuple[dict, dict]
     dropped = len(incoming) - len(kept)
     incoming = kept
     path = findings_path(key)
-    merged, held = merge(read_existing(path), incoming, head, now)
+    existing = read_existing(path)
+    merged, held = merge(
+        None if existing is None else trusted_decisions(existing, read_decisions(key)),
+        incoming,
+        head,
+        now,
+    )
     merged = {**merged, "card": key}
     save(path, merged)
     ids = [finding["id"] for finding in merged["findings"] if finding["decision"] is None]

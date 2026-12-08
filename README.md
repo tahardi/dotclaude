@@ -8,7 +8,7 @@ Taylor's Claude Code configuration: global instructions, skills, and settings. C
 | `skills/card`, `skills/project`, `skills/refine`, `skills/retro` | Skills |
 | `skills/learn` | `/learn <note path>` writes a security lesson and per-finding tie-ins into a Maple lesson note, and keeps a glossary and learning records in the vault |
 | `skills/audit` | `/audit` runs `xena audit`, explains each drift, and checks Claude config drift the binary cannot |
-| `skills/repo-security-review` | `/repo-security-review` reviews a whole repo and files each finding as a Jira card |
+| `skills/repo-security-review` | `/repo-security-review` reviews a whole repo and files each weakness as one Jira card, listing every place it appears |
 | `settings/desktop.json` | Desktop `~/.claude/settings.json`: permission prompts, sandbox on, no unsandboxed retries, write access to each repo's `.git` |
 | `settings/vm-managed.json`, `settings/vm-managed-mcp.json` | Xena VM managed settings and MCP servers, installed root-owned as `/etc/claude-code/managed-settings.json` and `managed-mcp.json` |
 | `plugins.yaml` | Allowed plugins and MCP servers, pinned to versions and commits, with the hosts each reaches and the features that must stay off |

@@ -162,10 +162,10 @@
     "autoAllowBashIfSandboxed": true,
     "allowUnsandboxedCommands": false,
     "excludedCommands": [
-      "git worktree remove *",
-      "git worktree prune",
-      "git branch -D *",
-      "gh pr merge *"
+      "git -c core.hooksPath=/dev/null -c core.fsmonitor=false worktree remove *",
+      "git -c core.hooksPath=/dev/null -c core.fsmonitor=false worktree prune",
+      "git -c core.hooksPath=/dev/null -c core.fsmonitor=false branch -D *",
+      "gh pr merge --repo *"
     ],
     "failIfUnavailable": true,
     "filesystem": {

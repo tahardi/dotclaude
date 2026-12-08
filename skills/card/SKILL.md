@@ -487,16 +487,22 @@ waiting for Apply decisions in Maple. Never apply them here.
      resolve conflicts, the code changed after approval: report it to the user and stop.
    - Every check in `gh pr checks <number>` must pass, and `mergeable` must be `MERGEABLE`. If not, tell the user what
      blocks the merge, and stop.
-   - Run `git worktree remove`, `git worktree prune`, `git branch -D`, and `gh pr merge` each as its own Bash call
-     from the main repo root: no `cd ... &&`, no `;` or `&&` chaining, no `-C`. The sandbox mounts `.git` read-only,
-     and its exclusion for these commands only matches the bare command.
-   - Remove the worktree: run `git worktree remove <worktree path>` from the main repo checkout. If it has uncommitted
-     changes, stop and tell the user. Never pass `--force`.
-   - Run `gh repo view --json squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllowed`. From the main repo checkout,
-     run `gh pr merge <number> --delete-branch` with `--squash` if allowed, else `--merge`, else `--rebase`. This
-     deletes the remote and local branch. Never use `--admin` or `--auto`.
+   - The sandbox mounts `.git` read-only, so the worktree removal, prune, branch delete, and merge run outside it.
+     Run each as its own Bash call from the main repo root, in exactly the form written here: no `cd ... &&`, no `;`
+     or `&&` chaining, no `-C`. The sandbox exclusion matches only that exact form, and its `-c` options turn off
+     git's hooks and file watcher, so settings planted by a sandboxed command cannot run code there.
+   - Remove the worktree: run
+     `git -c core.hooksPath=/dev/null -c core.fsmonitor=false worktree remove <worktree path>` from the main repo
+     checkout. If it has uncommitted changes, stop and tell the user. Never pass `--force`. Then run
+     `git -c core.hooksPath=/dev/null -c core.fsmonitor=false worktree prune`.
+   - Run `gh repo view --json nameWithOwner,squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllowed`. Run
+     `gh pr merge <number> --repo <nameWithOwner> --delete-branch` with `--squash` if allowed, else `--merge`, else
+     `--rebase`. With `--repo`, gh runs no local git and deletes only the remote branch. Never use `--admin` or
+     `--auto`.
+   - If `git branch --list <branch>` prints anything, run
+     `git -c core.hooksPath=/dev/null -c core.fsmonitor=false branch -D <branch>`.
    - Confirm both branches are gone: `git branch --list <branch>` and `git ls-remote --heads origin <branch>` print
-     nothing. Delete any leftover with `git branch -D <branch>` or `git push origin --delete <branch>`.
+     nothing. Delete a leftover remote branch with `git push origin --delete <branch>`.
    - Run `jira.py transition KEY "Done"`, then `jira.py comment KEY "Merged: <PR url>"`.
    - Apply the PR's "Card impacts" as in "Applying Card Impacts", unless the section says "None".
    - Move the card's test cards to `Done` as in "Closing Test Cards".
@@ -565,8 +571,11 @@ what was recorded for it, and report only those to the user. Skip the comment wh
 3. Remove the worktree and the local and remote branch. Run each command as its own bare Bash call from the main repo
    root, as in "Review Round" step 4, and never pass `--force`. If the worktree has uncommitted changes, stop and tell
    the user.
-   - If the worktree path exists, `git worktree remove <worktree path>`. Then `git worktree prune`.
-   - If `git branch --list <branch>` prints anything, `git branch -D <branch>`.
+   - If the worktree path exists,
+     `git -c core.hooksPath=/dev/null -c core.fsmonitor=false worktree remove <worktree path>`. Then
+     `git -c core.hooksPath=/dev/null -c core.fsmonitor=false worktree prune`.
+   - If `git branch --list <branch>` prints anything,
+     `git -c core.hooksPath=/dev/null -c core.fsmonitor=false branch -D <branch>`.
    - If `git ls-remote --heads origin <branch>` prints anything, `git push origin --delete <branch>`.
 
    Confirm both branches are gone with `git branch --list <branch>` and `git ls-remote --heads origin <branch>`.
@@ -602,12 +611,15 @@ Close the PR without merging, remove the worktree and branch, and keep the card 
    stop.
 3. Run `git status --porcelain` in the worktree. If it prints anything, list the files, ask the user whether to discard
    them, and stop until they answer.
-4. Run `git worktree remove`, `git worktree prune`, `git branch -D`, and `gh pr close` each as its own Bash call from
-   the main repo root, as in "Review Round" step 4: no `cd ... &&`, no `;` or `&&` chaining, no `-C`.
-5. Remove the worktree: `git worktree remove <worktree path>`, then `git worktree prune`. Pass `--force` only if the
-   user said to discard changes in step 3.
+4. Run the worktree removal, prune, branch delete, and `gh pr close` each as its own Bash call from the main repo
+   root, in exactly the form written here, as in "Review Round" step 4: no `cd ... &&`, no `;` or `&&` chaining, no
+   `-C`.
+5. Remove the worktree: `git -c core.hooksPath=/dev/null -c core.fsmonitor=false worktree remove <worktree path>`,
+   then `git -c core.hooksPath=/dev/null -c core.fsmonitor=false worktree prune`. Pass `--force` only if the user said
+   to discard changes in step 3.
 6. If the PR is `OPEN`, run `gh pr close <number> --comment "Closed without merging: no longer wanted."`.
-7. Delete the branch: `git branch -D <branch>`. If `git ls-remote --heads origin <branch>` prints anything, run
+7. Delete the branch: `git -c core.hooksPath=/dev/null -c core.fsmonitor=false branch -D <branch>`. If
+   `git ls-remote --heads origin <branch>` prints anything, run
    `git push origin --delete <branch>`. Confirm both branches are gone.
 8. Run `jira.py transition KEY "Done"` and `jira.py update KEY --add-labels wont-do`. Then run
    `jira.py comment KEY "Closed without merging: <PR url>"`, or

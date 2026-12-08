@@ -16,6 +16,7 @@ VM_MANAGED = os.path.join(REPO, "settings", "vm-managed.json")
 VM_MANAGED_MCP = os.path.join(REPO, "settings", "vm-managed-mcp.json")
 DESKTOP = os.path.join(REPO, "settings", "desktop.json")
 PLUGINS = os.path.join(REPO, "plugins.yaml")
+CARD_SKILL = os.path.join(REPO, "skills", "card", "SKILL.md")
 
 
 def read_json(path):
@@ -537,6 +538,37 @@ class TestVmSettings(unittest.TestCase):
         )
         self.assertTrue(skills)
         self.assertLessEqual(skills, set(settings["permissions"]["deny"]))
+
+    def test_desktop_excluded_git_runs_without_hooks(self):
+        # given
+        prefix = "git -c core.hooksPath=/dev/null -c core.fsmonitor=false "
+
+        # when
+        excluded = read_json(DESKTOP)["sandbox"]["excludedCommands"]
+        git = [c for c in excluded if c.startswith("git ")]
+
+        # then
+        for command in git:
+            self.assertTrue(command.startswith(prefix), f"running {command} with hooks on")
+        self.assertEqual(
+            set(git),
+            {prefix + "worktree remove *", prefix + "worktree prune", prefix + "branch -D *"},
+        )
+
+    def test_card_skill_runs_excluded_commands_as_listed(self):
+        # given
+        with open(CARD_SKILL) as f:
+            skill = f.read()
+
+        # when
+        bare = re.findall(r"`git (worktree remove|worktree prune|branch -D)", skill)
+        merges = re.findall(r"`gh pr merge [^`]*`", skill)
+
+        # then
+        self.assertEqual(bare, [], "running excluded git without hooks off")
+        self.assertTrue(merges)
+        for merge in merges:
+            self.assertIn("--repo", merge, f"letting {merge} run local git")
 
 
 if __name__ == "__main__":

@@ -69,7 +69,7 @@ Taylor proved, already knew, or cleared up ... (command-injection.md, quiz, 2026
   that was cleared up.
 - Never delete a record. When a later one replaces it, add the line `Status: superseded by <entry title>` to the old
   one.
-- Add new records with `mcp__vault__write_note` in `append` mode, so the records are not read and rewritten for each one. Read and overwrite the records only to mark an old record superseded.
+- Add new records with `mcp__vault__write_note` in `append` mode, or at the end of the file with no `vault` MCP server, so the records are not read and rewritten for each one. Start each added record with a blank line. Read and overwrite the records only to mark an old record superseded.
 
 Evidence is only a quiz or review answer, or something Taylor said in the Learning tab. That a lesson covered a topic is never evidence. Maple hands over Taylor's answers in the JSON file named by `MAPLE_LESSON_ANSWERS`: a list with one entry per lesson note, each with `slug` (the note's file name without `.md`), `class`, `comfortable`, `grades`, and `reviews`. When the variable is unset, read the same fields from each lesson note's frontmatter. If the variable is set but the file is missing or is not that list, say `Reading the lesson answers failed; teaching without them` and go on with no answers.
 
@@ -82,7 +82,7 @@ When Taylor tells you something in the Learning tab, such as "I already know X",
 
 ## Steps
 
-1. **Read the glossary and records.** Read both notes. Read the answers as "Glossary and records" says. For each other lesson note with `grades` or `reviews`, read that note, `Learning/Security/<slug>.md`, and match each question index to its quiz. Add the records and glossary terms the evidence supports, only for answers no record already cites with the same citation.
+1. **Read the glossary and records.** Read both notes. Read the answers as "Glossary and records" says. For each other lesson note with `grades` or `reviews` whose `slug` matches `^[a-z0-9-]{1,60}$`, read that note, `Learning/Security/<slug>.md`, and match each question index to its quiz. Add the records and glossary terms the evidence supports, only for answers no record already cites with the same citation.
 2. **Read the note.** If `## Findings` has no entries, stop and say `No findings in this note; lessons come only from findings`.
 3. **Read each finding** for every entry without a tie-in. The heading gives the card key and the id, such as
    `MPL-340` and `F3`. Only when the key matches `^[A-Z][A-Z0-9]*-\d+$` and the id matches `^F\d+$`, read the finding
@@ -114,7 +114,7 @@ When Taylor tells you something in the Learning tab, such as "I already know X",
 7. **Write the tie-ins.** Under each entry's bullets that has no tie-in, leave a blank line and write 2 to 4 sentences
    on how this finding is an instance of the class and what defends against it in this code. When the finding has a
    `visual.reach`, copy it into one `maple-reach` block under the tie-in, described below.
-8. **Check, then write once.** Compose the note's whole text: the `# Title`, the `## Lesson` section, and `## Findings` with its tie-ins. It carries no frontmatter block and no `#xena-vm` line, because the gateway writes both. The frontmatter, the `## Findings` headings, and their bullets are Maple's: copy them through untouched. Write the text to `~/.cache/maple-learn/<file name>`, such as `~/.cache/maple-learn/command-injection.md`, then run `python3 ~/.claude/skills/learn/scripts/lesson_check.py ~/.cache/maple-learn/<file name>`. Fix that copy until the check exits 0 with no output. Then write the text once with `mcp__vault__write_note` in `overwrite` mode, or as "Where the note lives" says when there is no `vault` MCP server. Change no note but this one, the glossary, and the learning records.
+8. **Check, then write once.** Compose the note's whole text: the `# Title`, the `## Lesson` section, and `## Findings` with its tie-ins. It carries no frontmatter block and no `#xena-vm` line, because the gateway writes both; with no `vault` MCP server, put the note's frontmatter back unchanged at the top. The frontmatter, the `## Findings` headings, and their bullets are Maple's: copy them through untouched. Write the text to `~/.cache/maple-learn/<file name>`, such as `~/.cache/maple-learn/command-injection.md`, replacing any copy an earlier lesson left there (read it first, so the Write tool accepts the overwrite), then run `python3 ~/.claude/skills/learn/scripts/lesson_check.py ~/.cache/maple-learn/<file name>`. Fix that copy until the check exits 0 with no output. Then write the text once with `mcp__vault__write_note` in `overwrite` mode, or as "Where the note lives" says when there is no `vault` MCP server. Change no note but this one, the glossary, and the learning records.
 
 **Links and code walks:** a lesson may link only to `owasp.org`, `cwe.mitre.org`, or `portswigger.net` over https; Maple shows any other link as plain text. A `maple-trace` block is a teaching example and must never claim to be code from the repository.
 

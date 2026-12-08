@@ -1476,7 +1476,13 @@ class TestDecisionsPath(unittest.TestCase):
                 None,
                 f"refusing decisions folder /w/.config/maple/decisions: only {default} is trusted",
             ),
-            ("another HOME with no variable uses the real default", None, {"HOME": "/w"}, f"{default}/MPL-1.json", None),
+            (
+                "another HOME with no variable uses the real default",
+                None,
+                {"HOME": "/w"},
+                f"{default}/MPL-1.json",
+                None,
+            ),
             (
                 "another folder from the variable is refused",
                 None,

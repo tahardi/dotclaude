@@ -534,30 +534,48 @@ class TestVmSettings(unittest.TestCase):
             def git(*args, cwd=tmp):
                 return subprocess.run(["git", *args], cwd=cwd, env=env, capture_output=True, text=True)
 
+            def setup(*args, cwd=tmp):
+                result = git(*args, cwd=cwd)
+                self.assertEqual(result.returncode, 0, f"setting up with git {' '.join(args)}: {result.stderr}")
+                return result
+
             main = os.path.join(tmp, "main")
             other = os.path.join(tmp, "other")
             wt = os.path.join(tmp, "wt")
-            git("init", "--bare", "-b", "main", "origin.git")
-            git("clone", "origin.git", main)
-            git("commit", "--allow-empty", "-m", "first", cwd=main)
-            git("push", "origin", "main", cwd=main)
-            git("push", "origin", "main:gone", cwd=main)
-            git("fetch", cwd=main)
-            git("pack-refs", "--all", cwd=main)
-            sha = git("rev-parse", "main", cwd=main).stdout.strip()
+            setup("init", "--bare", "-b", "main", "origin.git")
+            setup("clone", "origin.git", main)
+            setup("commit", "--allow-empty", "-m", "first", cwd=main)
+            setup("push", "origin", "main", cwd=main)
+            setup("push", "origin", "main:gone", cwd=main)
+            setup("fetch", cwd=main)
+            setup("pack-refs", "--all", cwd=main)
+            sha = setup("rev-parse", "main", cwd=main).stdout.strip()
             with open(os.path.join(main, ".git", "refs", "heads", "main"), "w") as f:
                 f.write(sha + "\n")
             os.makedirs(os.path.join(main, ".git", "worktrees"), exist_ok=True)
-            git("clone", "origin.git", other)
-            git("push", "origin", "--delete", "gone", cwd=other)
+            setup("clone", "origin.git", other)
+            setup("push", "origin", "--delete", "gone", cwd=other)
+
+            def stash(cwd):
+                with open(os.path.join(cwd, "scratch"), "w") as f:
+                    f.write("scratch\n")
+                return git("stash", "push", "-u", cwd=cwd)
 
             # when
             os.chmod(os.path.join(main, ".git"), 0o555)
             try:
+                try:
+                    with open(os.path.join(main, ".git", "probe"), "w"):
+                        blocked = False
+                except PermissionError:
+                    blocked = True
                 results = [
                     ("fetch in main", git("fetch", "origin", cwd=main)),
+                    ("keep deleted remote branch", git("rev-parse", "--verify", "refs/remotes/origin/gone", cwd=main)),
                     ("worktree add", git("worktree", "add", wt, "-b", "feat", "--no-track", "origin/main", cwd=main)),
                     ("commit", git("commit", "--allow-empty", "-m", "work", cwd=wt)),
+                    ("stash", stash(wt)),
+                    ("stash pop", git("stash", "pop", cwd=wt)),
                     ("push", git("push", "origin", "feat", cwd=wt)),
                     ("fetch in worktree", git("fetch", "origin", cwd=wt)),
                     ("merge", git("merge", "--no-edit", "origin/main", cwd=wt)),
@@ -568,6 +586,7 @@ class TestVmSettings(unittest.TestCase):
                 os.chmod(os.path.join(main, ".git"), 0o755)
 
         # then
+        self.assertTrue(blocked, "standing in for the sandbox without a read-only git folder")
         for name, result in results:
             with self.subTest(name):
                 self.assertEqual(result.returncode, 0, f"running {name}: {result.stderr}")
@@ -582,6 +601,7 @@ class TestVmSettings(unittest.TestCase):
         command = commands[0]
         with tempfile.TemporaryDirectory() as home:
             picked = [repos[0], repos[-1]]
+            missing = repos[1]
             for repo in picked:
                 os.makedirs(os.path.join(home, repo.removeprefix("~/"), ".git"))
             global_config = os.path.join(home, "gitconfig")
@@ -590,6 +610,7 @@ class TestVmSettings(unittest.TestCase):
             # when
             result = subprocess.run(["bash", "-c", command], env=env, capture_output=True, text=True)
             made = [os.path.isdir(os.path.join(home, r.removeprefix("~/"), ".git", "worktrees")) for r in picked]
+            stray = os.path.exists(os.path.join(home, missing.removeprefix("~/"), ".git"))
             pack_refs = subprocess.run(
                 ["git", "config", "--file", global_config, "gc.packRefs"],
                 capture_output=True,
@@ -603,6 +624,7 @@ class TestVmSettings(unittest.TestCase):
         self.assertIn("git config --global gc.packRefs false", command)
         self.assertEqual(result.returncode, 0, f"running the session start command: {result.stderr}")
         self.assertEqual(made, [True, True], "creating worktree folders")
+        self.assertFalse(stray, f"creating a git folder for {missing}, which is not cloned")
         self.assertEqual(pack_refs.stdout.strip(), "false", "turning off ref packing")
 
 

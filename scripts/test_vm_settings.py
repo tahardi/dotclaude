@@ -46,6 +46,16 @@ DECISIONS = "home/dev/.local/state/maple/decisions"
 MEMORY = "home/dev/.claude/projects"
 
 
+def desktop_repos(settings):
+    repos = []
+    for path in settings["sandbox"]["filesystem"]["allowWrite"]:
+        if "/.git/" in path or path.endswith("/.git"):
+            repo = path.split("/.git")[0]
+            if repo not in repos:
+                repos.append(repo)
+    return repos
+
+
 def reaches(path, protected):
     if not re.match(r"^(~|~/.*|/.*)$", path) or re.search(r"[$*?\[{]", path):
         return True
@@ -452,15 +462,6 @@ class TestVmSettings(unittest.TestCase):
                 any(value == p or value.startswith(p + "/") for p in allow_write),
                 f"writing {name} outside allowWrite",
             )
-        git_dirs = [p for p in settings["sandbox"]["filesystem"]["allowWrite"] if p.endswith("/.git")]
-        self.assertTrue(git_dirs)
-        for git_dir in git_dirs:
-            for name in ["hooks", "config"]:
-                self.assertIn(
-                    f"{git_dir}/{name}",
-                    settings["sandbox"]["filesystem"].get("denyWrite", []),
-                    f"letting sandboxed commands write {git_dir}/{name}",
-                )
         self.assertIn("~/.cache/claude-go", settings["sandbox"]["filesystem"]["allowWrite"])
         for path in ["~/.cache/go-build", "~/go/pkg", "~/go", "~/.cache/golangci-lint"]:
             shared = path.replace("~", "/home/bear", 1)
@@ -477,6 +478,132 @@ class TestVmSettings(unittest.TestCase):
         )
         self.assertTrue(skills)
         self.assertLessEqual(skills, set(settings["permissions"]["deny"]))
+
+    def test_desktop_git_writes(self):
+        # given
+        settings = read_json(DESKTOP)
+        filesystem = settings["sandbox"]["filesystem"]
+        allow_write = filesystem["allowWrite"]
+
+        # when
+        repos = desktop_repos(settings)
+
+        # then
+        self.assertEqual(len(repos), 18)
+        for repo in repos:
+            git_dir = f"{repo}/.git"
+            self.assertNotIn(git_dir, allow_write, f"letting sandboxed commands write {git_dir}")
+            self.assertEqual(
+                {p.removeprefix(git_dir + "/") for p in allow_write if p.startswith(git_dir + "/")},
+                {"objects", "refs", "logs", "worktrees", "FETCH_HEAD"},
+                f"allowing unexpected writes in {git_dir}",
+            )
+            self.assertIn(
+                f"{git_dir}/refs/heads/main",
+                filesystem.get("denyWrite", []),
+                f"letting sandboxed commands move main in {repo}",
+            )
+            for name in ["commondir", "HEAD", "config", "hooks", "modules", "packed-refs"]:
+                path = f"{git_dir}/{name}"
+                self.assertFalse(
+                    any(path == p.rstrip("/") or path.startswith(p.rstrip("/") + "/") for p in allow_write),
+                    f"letting sandboxed commands write {path}",
+                )
+        self.assertEqual(settings["env"].get("GIT_CONFIG_COUNT"), "1", "leaving git config overrides unset")
+        self.assertEqual(settings["env"].get("GIT_CONFIG_KEY_0"), "fetch.prune", "leaving fetch pruning unset")
+        self.assertEqual(settings["env"].get("GIT_CONFIG_VALUE_0"), "false", "letting sandboxed fetches prune")
+
+    def test_desktop_git_env_keeps_worktree_work_working(self):
+        # given
+        settings = read_json(DESKTOP)
+        with tempfile.TemporaryDirectory() as tmp:
+            global_config = os.path.join(tmp, "gitconfig")
+            with open(global_config, "w") as f:
+                f.write("[fetch]\n\tprune = true\n")
+            env = {
+                **os.environ,
+                **{k: v for k, v in settings["env"].items() if k.startswith("GIT_CONFIG_")},
+                "GIT_CONFIG_GLOBAL": global_config,
+                "GIT_CONFIG_NOSYSTEM": "1",
+                "GIT_AUTHOR_NAME": "Test",
+                "GIT_AUTHOR_EMAIL": "test@example.com",
+                "GIT_COMMITTER_NAME": "Test",
+                "GIT_COMMITTER_EMAIL": "test@example.com",
+            }
+
+            def git(*args, cwd=tmp):
+                return subprocess.run(["git", *args], cwd=cwd, env=env, capture_output=True, text=True)
+
+            main = os.path.join(tmp, "main")
+            other = os.path.join(tmp, "other")
+            wt = os.path.join(tmp, "wt")
+            git("init", "--bare", "-b", "main", "origin.git")
+            git("clone", "origin.git", main)
+            git("commit", "--allow-empty", "-m", "first", cwd=main)
+            git("push", "origin", "main", cwd=main)
+            git("push", "origin", "main:gone", cwd=main)
+            git("fetch", cwd=main)
+            git("pack-refs", "--all", cwd=main)
+            sha = git("rev-parse", "main", cwd=main).stdout.strip()
+            with open(os.path.join(main, ".git", "refs", "heads", "main"), "w") as f:
+                f.write(sha + "\n")
+            os.makedirs(os.path.join(main, ".git", "worktrees"), exist_ok=True)
+            git("clone", "origin.git", other)
+            git("push", "origin", "--delete", "gone", cwd=other)
+
+            # when
+            os.chmod(os.path.join(main, ".git"), 0o555)
+            try:
+                results = [
+                    ("fetch in main", git("fetch", "origin", cwd=main)),
+                    ("worktree add", git("worktree", "add", wt, "-b", "feat", "--no-track", "origin/main", cwd=main)),
+                    ("commit", git("commit", "--allow-empty", "-m", "work", cwd=wt)),
+                    ("push", git("push", "origin", "feat", cwd=wt)),
+                    ("fetch in worktree", git("fetch", "origin", cwd=wt)),
+                    ("merge", git("merge", "--no-edit", "origin/main", cwd=wt)),
+                    ("rebase", git("rebase", "origin/main", cwd=wt)),
+                    ("force push", git("push", "--force-with-lease", "origin", "feat", cwd=wt)),
+                ]
+            finally:
+                os.chmod(os.path.join(main, ".git"), 0o755)
+
+        # then
+        for name, result in results:
+            with self.subTest(name):
+                self.assertEqual(result.returncode, 0, f"running {name}: {result.stderr}")
+
+    def test_desktop_session_start_makes_worktree_dirs(self):
+        # given
+        settings = read_json(DESKTOP)
+        repos = desktop_repos(settings)
+        groups = settings["hooks"].get("SessionStart", [])
+        commands = [h["command"] for g in groups for h in g["hooks"] if h["type"] == "command"]
+        self.assertEqual(len(commands), 1, "finding no single session start command")
+        command = commands[0]
+        with tempfile.TemporaryDirectory() as home:
+            picked = [repos[0], repos[-1]]
+            for repo in picked:
+                os.makedirs(os.path.join(home, repo.removeprefix("~/"), ".git"))
+            global_config = os.path.join(home, "gitconfig")
+            env = {**os.environ, "HOME": home, "GIT_CONFIG_GLOBAL": global_config}
+
+            # when
+            result = subprocess.run(["bash", "-c", command], env=env, capture_output=True, text=True)
+            made = [os.path.isdir(os.path.join(home, r.removeprefix("~/"), ".git", "worktrees")) for r in picked]
+            pack_refs = subprocess.run(
+                ["git", "config", "--file", global_config, "gc.packRefs"],
+                capture_output=True,
+                text=True,
+            )
+
+        # then
+        self.assertIn("mkdir -p", command)
+        for repo in repos:
+            self.assertIn(f"{repo}/.git/worktrees", command, f"leaving {repo}/.git/worktrees uncreated")
+        self.assertIn("git config --global gc.packRefs false", command)
+        self.assertEqual(result.returncode, 0, f"running the session start command: {result.stderr}")
+        self.assertEqual(made, [True, True], "creating worktree folders")
+        self.assertEqual(pack_refs.stdout.strip(), "false", "turning off ref packing")
 
 
 if __name__ == "__main__":

@@ -191,6 +191,11 @@ class TestVmSettings(unittest.TestCase):
             "mcp__plugin_claude-mem_mcp-search__get_observations",
             "mcp__plugin_claude-mem_mcp-search__timeline",
             "mcp__plugin_claude-mem_mcp-search__session_start_context",
+            "mcp__plugin_claude-mem_mcp-search__observation_search",
+            "mcp__plugin_claude-mem_mcp-search__observation_context",
+            "mcp__plugin_claude-mem_mcp-search__smart_search",
+            "mcp__plugin_claude-mem_mcp-search__smart_unfold",
+            "mcp__plugin_claude-mem_mcp-search__smart_outline",
         ]:
             self.assertNotIn(tool, deny, "keeping reviewed memory readable")
         for rule in [

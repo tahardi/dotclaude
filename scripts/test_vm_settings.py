@@ -223,6 +223,8 @@ class TestVmSettings(unittest.TestCase):
         ]
         for rule in rules + ["Edit(**/.claude/loop.md)"]:
             self.assertIn(rule, deny)
+        for name in ["CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", ".claude/**", ".git/hooks/**", ".git/config"]:
+            self.assertIn(f"Edit(//home/dev/Documents/code/**/{name})", deny, "guarding every repo in the code folder")
         for rule in rules:
             self.assertNotIn(rule, desktop_deny, "keeping the desktop as the path for reviewed instruction changes")
 

@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+import pwd
 import re
 import sys
 from datetime import datetime, timezone
@@ -43,12 +44,40 @@ def findings_path(key: str) -> Path:
     return Path(folder) / f"{key}.json"
 
 
+MANAGED_SETTINGS = Path("/etc/claude-code/managed-settings.json")
+
+
+def maple_config() -> Path:
+    return Path(pwd.getpwuid(os.getuid()).pw_dir) / ".config" / "maple"
+
+
+def trusted_decisions_folder() -> Path:
+    try:
+        settings = json.loads(MANAGED_SETTINGS.read_text())
+    except FileNotFoundError:
+        return maple_config() / "decisions"
+    except OSError as error:
+        raise ValueError(f"reading managed settings: {MANAGED_SETTINGS.name}: {error.strerror}") from error
+    except ValueError as error:
+        raise ValueError(f"reading managed settings: {MANAGED_SETTINGS.name}: not valid JSON") from error
+
+    env = settings.get("env") if isinstance(settings, dict) else None
+    pinned = env.get("MAPLE_DECISIONS_DIR") if isinstance(env, dict) else None
+    if isinstance(pinned, str) and pinned:
+        return Path(pinned)
+    return maple_config() / "decisions"
+
+
 def decisions_path(key: str) -> Path:
     folder = os.environ.get("MAPLE_DECISIONS_DIR")
     if not folder:
-        findings_dir = os.environ.get("MAPLE_FINDINGS_DIR") or os.path.expanduser("~/.config/maple/findings")
+        findings_dir = os.environ.get("MAPLE_FINDINGS_DIR") or str(maple_config() / "findings")
         folder = str(Path(findings_dir).parent / "decisions")
-    return Path(folder) / f"{key}.json"
+
+    trusted = trusted_decisions_folder()
+    if Path(folder) != trusted:
+        raise ValueError(f"refusing decisions folder {folder}: only {trusted} is trusted")
+    return trusted / f"{key}.json"
 
 
 def read_decisions(key: str) -> list:

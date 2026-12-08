@@ -2,6 +2,7 @@ import contextlib
 import io
 import json
 import os
+import pwd
 import sys
 import tempfile
 import unittest
@@ -1179,7 +1180,9 @@ def run_main(args, existing, decisions=None):
                 handle.write(existing if isinstance(existing, str) else json.dumps(existing))
         with mock.patch.dict(os.environ, environ), mock.patch.object(
             sys, "argv", ["findings.py", *args]
-        ), mock.patch.object(findings, "now", return_value=NOW):
+        ), mock.patch.object(findings, "now", return_value=NOW), mock.patch.object(
+            findings, "trusted_decisions_folder", return_value=Path(decisions_folder)
+        ):
             with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
                 try:
                     findings.main()
@@ -1454,19 +1457,95 @@ class TestFindingsPath(unittest.TestCase):
 
 class TestDecisionsPath(unittest.TestCase):
     def test_decisions_path(self):
+        home = pwd.getpwuid(os.getuid()).pw_dir
+        default = f"{home}/.config/maple/decisions"
+        pinned = {"env": {"MAPLE_DECISIONS_DIR": "/m/decisions"}}
         cases = [
+            ("default", None, {}, f"{default}/MPL-1.json", None),
             (
-                "MAPLE_DECISIONS_DIR wins",
-                {"MAPLE_DECISIONS_DIR": "/d", "MAPLE_FINDINGS_DIR": "/c/findings"},
-                "/d/MPL-1.json",
+                "the findings folder beside the default",
+                None,
+                {"MAPLE_FINDINGS_DIR": f"{home}/.config/maple/findings"},
+                f"{default}/MPL-1.json",
+                None,
             ),
-            ("next to MAPLE_FINDINGS_DIR", {"MAPLE_FINDINGS_DIR": "/c/findings"}, "/c/decisions/MPL-1.json"),
-            ("default", {}, os.path.expanduser("~/.config/maple/decisions/MPL-1.json")),
+            (
+                "the default under another HOME is refused",
+                None,
+                {"HOME": "/w", "MAPLE_FINDINGS_DIR": "/w/.config/maple/findings"},
+                None,
+                f"refusing decisions folder /w/.config/maple/decisions: only {default} is trusted",
+            ),
+            (
+                "another HOME with no variable uses the real default",
+                None,
+                {"HOME": "/w"},
+                f"{default}/MPL-1.json",
+                None,
+            ),
+            (
+                "another folder from the variable is refused",
+                None,
+                {"MAPLE_DECISIONS_DIR": "/d"},
+                None,
+                f"refusing decisions folder /d: only {default} is trusted",
+            ),
+            (
+                "a folder beside another findings folder is refused",
+                None,
+                {"MAPLE_FINDINGS_DIR": "/c/findings"},
+                None,
+                f"refusing decisions folder /c/decisions: only {default} is trusted",
+            ),
+            (
+                "an empty variable beside another findings folder is refused",
+                None,
+                {"MAPLE_DECISIONS_DIR": "", "MAPLE_FINDINGS_DIR": "/c/findings"},
+                None,
+                f"refusing decisions folder /c/decisions: only {default} is trusted",
+            ),
+            ("the managed folder", pinned, {"MAPLE_DECISIONS_DIR": "/m/decisions"}, "/m/decisions/MPL-1.json", None),
+            (
+                "another folder than the managed one is refused",
+                pinned,
+                {"MAPLE_DECISIONS_DIR": "/home/dev/notes"},
+                None,
+                "refusing decisions folder /home/dev/notes: only /m/decisions is trusted",
+            ),
+            (
+                "the default is refused when the managed settings pin another folder",
+                pinned,
+                {},
+                None,
+                f"refusing decisions folder {default}: only /m/decisions is trusted",
+            ),
+            ("managed settings with no pin use the default", {"env": {}}, {}, f"{default}/MPL-1.json", None),
+            (
+                "unreadable managed settings",
+                "{",
+                {},
+                None,
+                "reading managed settings: managed-settings.json: not valid JSON",
+            ),
+            (
+                "a folder in place of the managed settings",
+                FOLDER,
+                {},
+                None,
+                "reading managed settings: managed-settings.json: Is a directory",
+            ),
         ]
 
-        for name, env, want in cases:
-            with self.subTest(name):
+        for name, managed, env, want, want_error in cases:
+            with self.subTest(name), tempfile.TemporaryDirectory() as directory:
                 # given
+                settings = Path(directory) / "managed-settings.json"
+                if managed is FOLDER:
+                    settings.mkdir()
+                elif isinstance(managed, str):
+                    settings.write_text(managed)
+                elif managed is not None:
+                    settings.write_text(json.dumps(managed))
                 environ = {
                     key: value
                     for key, value in os.environ.items()
@@ -1474,11 +1553,21 @@ class TestDecisionsPath(unittest.TestCase):
                 }
 
                 # when
-                with mock.patch.dict(os.environ, {**environ, **env}, clear=True):
-                    got = findings.decisions_path("MPL-1")
+                with (
+                    mock.patch.dict(os.environ, {**environ, **env}, clear=True),
+                    mock.patch.object(findings, "MANAGED_SETTINGS", settings),
+                ):
+                    if want_error is None:
+                        got = findings.decisions_path("MPL-1")
+                    else:
+                        with self.assertRaises(ValueError) as raised:
+                            findings.decisions_path("MPL-1")
 
                 # then
-                self.assertEqual(str(got), want)
+                if want_error is None:
+                    self.assertEqual(str(got), want)
+                else:
+                    self.assertEqual(str(raised.exception), want_error)
 
 
 TRUSTED_IDENTITY = {"kind": "code", "class": "xss", "file": "a.ts", "hash": "0123456789abcdef"}
@@ -1699,7 +1788,10 @@ class TestTrustedDecisions(unittest.TestCase):
                     (Path(directory) / "MPL-1.json").write_text(content)
 
                 # when
-                with mock.patch.dict(os.environ, {"MAPLE_DECISIONS_DIR": directory}):
+                with (
+                    mock.patch.dict(os.environ, {"MAPLE_DECISIONS_DIR": directory}),
+                    mock.patch.object(findings, "trusted_decisions_folder", return_value=Path(directory)),
+                ):
                     if want_error is None:
                         got = findings.read_decisions("MPL-1")
                     else:

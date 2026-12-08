@@ -58,7 +58,8 @@ components:
       Taylor's review of every PR that changes it, and the audit flagging any desktop setting that allows more. Gap:
       the media host is shared by every Atlassian site, so it also accepts uploads to other sites, and attachments
       from any Jira author reach sessions (MPL-445). Gap: sandboxed commands can still move any local branch but
-      main, and each worktree's own git files stay writable (MPL-457, MPL-458)
+      main, which MPL-456 accepted and no card tracks. Gap: each worktree's own git files stay writable (MPL-457,
+      MPL-458)
   - id: vm-settings
     what: The VM managed settings and MCP list, installed root-owned in /etc/claude-code
     trusted_with: >-

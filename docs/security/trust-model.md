@@ -70,7 +70,8 @@ Any part that runs Claude can be misled, so its trust is a best effort and its l
   turns off ref packing in Taylor's global git settings. Limited by Taylor's PR review and the audit flagging any
   setting that allows more. Gap: the media host is shared by every Atlassian site, so it also accepts uploads to
   other sites, and attachments from any Jira author reach sessions (MPL-445). Gap: sandboxed commands can still move
-  any local branch but main, and each worktree's own git files stay writable (MPL-457, MPL-458).
+  any local branch but main, which MPL-456 accepted and no card tracks. Gap: each worktree's own git files stay
+  writable (MPL-457, MPL-458).
 - `vm-settings`: trusted with closing the VM's exits. Limited by the VM wall, being root-owned, the guard suite, and
   the VM settings test on every PR.
 - `instructions`: trusted with how every session behaves. Nothing enforces it; the VM wall, scoped tokens, and

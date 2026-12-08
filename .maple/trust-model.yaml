@@ -125,7 +125,12 @@ components:
   - id: vm-sessions
     what: Claude sessions in the VM, which follow the VM copy of this config
     trusted_with: Card work, as a best effort
-    limited_by: The VM wall, scoped short-lived tokens, no merge or approve, and root-owned settings
+    limited_by: >-
+      The VM wall, scoped short-lived tokens, no merge or approve, root-owned settings, and managed deny rules that
+      stop the file tools from writing instruction files and Claude folders beside the code, so a session cannot leave
+      unreviewed instructions for the next one that way. Gap: shell commands can still write those files, and the git
+      hooks, git config, and loop files, because the Linux sandbox ignores the rules' wildcard paths. Gap: anything in
+      the VM running as dev outside a Claude tool call can still write those files
   - id: vm-memory
     what: The saved memory files in the VM user's Claude projects folder, loaded into every VM session at start
     trusted_with: Giving VM sessions reviewed lasting context, as a best effort
@@ -133,8 +138,23 @@ components:
       Managed deny rules that stop session tools from editing the folder, the VM sandbox's write list leaving it out,
       and the VM settings test checking both and that memory stays loaded and readable. Xena, not this repo, imports
       the reviewed memory at build and exports it hourly for Taylor's review. Gap: anything in the VM running as dev
-      outside a Claude tool call can still write the folder, because it is in dev's home. Gap: the memory plugin's own
-      store is still writable by sessions
+      outside a Claude tool call can still write the folder, because it is in dev's home. The managed rules also
+      refuse the memory plugin's write tools, by their names in the pinned 13.28.0 and in later versions, and session
+      writes to its store. Gap: the plugin's own capture runs in its hooks and worker outside any tool call, so a
+      session can still influence what gets stored by what it says
+  - id: learn-session
+    what: >-
+      The /learn skill session, run by Maple in the VM, which reads and writes lesson notes, the glossary, and the
+      learning records in the vault's Learning/Security folder through the vault gateway, and reads the lesson
+      answers file Maple names in MAPLE_LESSON_ANSWERS; with no gateway it edits the vault folder directly
+    trusted_with: >-
+      Writing lesson text, quizzes, and tie-ins that Maple shows and grades on the desktop, and adding learning
+      records and glossary terms from Taylor's answers
+    limited_by: >-
+      The vault gateway's path rules, which keep each note's frontmatter and stamp the VM mark, Maple's lesson path
+      pattern, link allowlist, and block checks, the lesson check script, and desktop lesson runs refusing VM-marked
+      notes. Gap: every VM session can write Learning/Security, so lesson notes, glossary, and records are only as
+      trusted as the least trusted VM session. Gap: nothing protects the answers file from VM sessions
   - id: desktop-claude
     what: Claude on the desktop in prompt mode, which follows the desktop copy of this config
     trusted_with: Interactive help, as a best effort
@@ -160,6 +180,7 @@ attackers:
       - install-script
       - statusline
       - vm-memory
+      - learn-session
   - id: public-reader
     who: >-
       Anyone on the internet, who can read the whole public config, this model, and past findings, and can open fork
@@ -236,13 +257,20 @@ boundaries:
     checks: >-
       Maple alone records decisions, and the copy the VM's scripts read is written only by Maple over SSH. A
       session's own tools are refused on that copy by the managed deny rule, and the Bash sandbox has never granted
-      its folder, and the managed settings pin the scripts to that folder. Gap: anything in the VM running as dev
-      outside a Claude tool call can still rewrite the copy, because the folder is in dev's home, and a session can
-      point one command at another folder by setting the folder variable on that command
+      its folder, and the managed settings pin the scripts to that folder. The scripts read decisions only from the
+      folder the root-owned managed settings pin, or the built-in default where none is pinned, and refuse any other,
+      so the folder variable cannot be aimed elsewhere. Gap: anything in the VM running as dev outside a Claude tool
+      call can still rewrite the copy, because the folder is in dev's home
   - id: scripts-to-maple
     between: [skill-scripts, maple]
     crosses: Finding files that Maple reads and shows
     checks: Maple schema-checks and caps them and draws them as text
+  - id: vm-lessons-to-desktop
+    between: [vm-sessions, maple]
+    crosses: Lesson notes, the glossary, and learning records written through the vault gateway
+    checks: >-
+      The gateway stamps the VM mark and keeps Maple's frontmatter; Maple matches lesson paths to a pattern, draws
+      links only to an allowlist, and schema-checks lesson blocks. Desktop lesson runs refuse VM-marked notes
   - id: vm-exits
     between: [vm-settings, vm-sessions]
     crosses: The forwarded vault socket MCP server and the hook events file Maple follows

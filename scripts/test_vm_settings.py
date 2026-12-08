@@ -181,6 +181,8 @@ class TestVmSettings(unittest.TestCase):
         for rule in [
             "mcp__plugin_claude-mem_mcp-search__save_memory",
             "mcp__plugin_claude-mem_mcp-search__work_state_write",
+            "mcp__plugin_claude-mem_mcp-search__observation_add",
+            "mcp__plugin_claude-mem_mcp-search__observation_record_event",
             "Edit(//home/dev/.claude-mem/**)",
         ]:
             self.assertIn(rule, deny)
@@ -201,19 +203,23 @@ class TestVmSettings(unittest.TestCase):
     def test_code_folder_instruction_writes_are_denied(self):
         # given
         settings = read_json(VM_MANAGED)
+        desktop = read_json(DESKTOP)
 
         # when
         deny = settings["permissions"]["deny"]
+        desktop_deny = desktop["permissions"]["deny"]
 
         # then
-        for rule in [
+        rules = [
             "Edit(**/CLAUDE.md)",
             "Edit(**/CLAUDE.local.md)",
             "Edit(**/AGENTS.md)",
             "Edit(**/.claude/**)",
-            "Edit(**/.claude/loop.md)",
-        ]:
+        ]
+        for rule in rules + ["Edit(**/.claude/loop.md)"]:
             self.assertIn(rule, deny)
+        for rule in rules:
+            self.assertNotIn(rule, desktop_deny, "keeping the desktop as the path for reviewed instruction changes")
 
     def test_deny_rules_avoid_legacy_prefix(self):
         # given

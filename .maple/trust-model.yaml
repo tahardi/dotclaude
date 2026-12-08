@@ -115,9 +115,10 @@ components:
     trusted_with: Card work, as a best effort
     limited_by: >-
       The VM wall, scoped short-lived tokens, no merge or approve, root-owned settings, and managed deny rules that
-      stop session tools from writing instruction files and Claude folders beside the code, so a session cannot leave
-      unreviewed instructions for the next one. Gap: anything in the VM running as dev outside a Claude tool call can
-      still write those files
+      stop the file tools from writing instruction files and Claude folders beside the code, so a session cannot leave
+      unreviewed instructions for the next one that way. Gap: shell commands may still write those files, because the
+      Linux sandbox may ignore the rules' wildcard paths. Gap: anything in the VM running as dev outside a Claude tool
+      call can still write those files
   - id: vm-memory
     what: The saved memory files in the VM user's Claude projects folder, loaded into every VM session at start
     trusted_with: Giving VM sessions reviewed lasting context, as a best effort
@@ -126,8 +127,9 @@ components:
       and the VM settings test checking both and that memory stays loaded and readable. Xena, not this repo, imports
       the reviewed memory at build and exports it hourly for Taylor's review. Gap: anything in the VM running as dev
       outside a Claude tool call can still write the folder, because it is in dev's home. The managed rules also
-      refuse the memory plugin's save tools and session writes to its store. Gap: the plugin's own capture runs in its
-      hooks and worker outside any tool call, so a session can still influence what gets stored by what it says
+      refuse the memory plugin's write tools, in the pinned version and the newer one, and session writes to its
+      store. Gap: the plugin's own capture runs in its hooks and worker outside any tool call, so a session can still
+      influence what gets stored by what it says
   - id: desktop-claude
     what: Claude on the desktop in prompt mode, which follows the desktop copy of this config
     trusted_with: Interactive help, as a best effort

@@ -205,7 +205,9 @@
       "Skill(caveman:caveman-optimize)",
       "Skill(claude-mem:cloud-sync)",
       "mcp__plugin_claude-mem_mcp-search__save_memory",
-      "mcp__plugin_claude-mem_mcp-search__work_state_write"
+      "mcp__plugin_claude-mem_mcp-search__work_state_write",
+      "mcp__plugin_claude-mem_mcp-search__observation_add",
+      "mcp__plugin_claude-mem_mcp-search__observation_record_event"
     ]
   },
   "sandbox": {

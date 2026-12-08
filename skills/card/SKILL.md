@@ -395,12 +395,12 @@ commit. The card's findings file is `<KEY>.json` in `$MAPLE_FINDINGS_DIR` (defau
    command line, and read each hit to keep only those with the same `class` and cause. Fix the named place and the hits
    in this PR's files, from `git -C <worktree> diff --name-only "$(git -C <worktree> merge-base origin/main HEAD)"`, in
    the same commit, test-first as in Workflow step 6, with a test for each kind of place. Never edit a hit outside this
-   PR's files: Taylor decided on the places in the finding, not on others. If the hits in this PR's files go past about
-   50 changed lines beyond the named place, fix only the named place. File every hit left unfixed as one Fix later card
-   as in step 3, without its `findings.py applied` line. That card's Problem and Done when bullets are about the places
-   left, and its description lists each one as `<file>:<line>`. Fix any other finding test-first as in Workflow step 6,
-   with no sweep. Run `make pre-pr` until it exits 0, and commit. Then run
-   `findings.py applied KEY <id> --commit <short sha>`.
+   PR's files: Taylor decided on the places in the finding, not on others. Never fix a hit whose fix would weaken auth,
+   permissions, TLS, a sandbox, Claude settings, or a test. If the hits in this PR's files go past about 50 changed
+   lines beyond the named place, fix only the named place. File every hit left unfixed as one Fix later card as in step
+   3, without its `findings.py applied` line. That card's Problem and Done when bullets are about the places left, and
+   its description lists each one as `<file>:<line>`. Fix any other finding test-first as in Workflow step 6, with no
+   sweep. Run `make pre-pr` until it exits 0, and commit. Then run `findings.py applied KEY <id> --commit <short sha>`.
    - For class `trust-model-change`, the fix is to revert that edit to the model file.
    - For class `trust-model-update`, the fix is to edit both `.maple/trust-model.yaml` and
      `docs/security/trust-model.md` as the finding's defense proposes, with a `## What We Trust` bullet for any new

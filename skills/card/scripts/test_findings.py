@@ -439,16 +439,92 @@ class TestWrite(unittest.TestCase):
             ),
         ]
 
-        for name, existing, items, want_file, want_summary in cases:
+        untrusted = [
+            (
+                "a decision with no decisions file does not hold back its repeat",
+                old_file([stored("F1", decision=DECIDED)]),
+                None,
+                [item()],
+                file(2, [stored("F1")]),
+                {"round": 2, "ids": ["F1"], "dropped": 0},
+            ),
+            (
+                "a decision only in the findings file does not hold back its repeat",
+                old_file([stored("F1", decision=DECIDED)]),
+                [],
+                [item()],
+                file(2, [stored("F1")]),
+                {"round": 2, "ids": ["F1"], "dropped": 0},
+            ),
+            (
+                "a decision only in the findings file does not hold back a finding whose code moved",
+                old_file([stored("F1", decision=DECIDED)]),
+                [],
+                [item(identity=MOVED_IDENTITY)],
+                file(2, [stored("F2", code=OTHER_CODE)]),
+                {"round": 2, "ids": ["F2"], "dropped": 0},
+            ),
+            (
+                "a decision whose finding text changed does not hold back its repeat",
+                old_file([stored("F1", decision=DECIDED, title="Rewritten by a session")]),
+                [record(stored("F1", decision=DECIDED))],
+                [item()],
+                file(2, [stored("F1")]),
+                {"round": 2, "ids": ["F1"], "dropped": 0},
+            ),
+            (
+                "a severity override only in the findings file does not set the bar for a moved finding",
+                old_file([stored("F1", severity="medium", decision=DECIDED, severityOverride="high")]),
+                [record(stored("F1", severity="medium", decision=DECIDED))],
+                [item(identity=MOVED_IDENTITY)],
+                file(2, [stored("F1", severity="medium", decision=DECIDED), stored("F2", code=OTHER_CODE)]),
+                {"round": 2, "ids": ["F2"], "dropped": 0},
+            ),
+            (
+                "an applied trust model update decided only in the findings file does not hold back a moved update",
+                old_file([model_update_stored("F1", CODE, decision=FIX_NOW, applied=APPLIED)]),
+                [],
+                [item(identity={**MODEL_UPDATE_IDENTITY, "code": OTHER_CODE})],
+                file(2, [model_update_stored("F2", OTHER_CODE)]),
+                {"round": 2, "ids": ["F2"], "dropped": 0},
+            ),
+        ]
+        trusted = [
+            (
+                name,
+                existing,
+                None
+                if existing is None
+                else [
+                    record(finding)
+                    for finding in existing["findings"]
+                    if finding["decision"] is not None or finding["severityOverride"] is not None
+                ],
+                items,
+                want_file,
+                want_summary,
+            )
+            for name, existing, items, want_file, want_summary in cases
+        ]
+
+        for name, existing, decisions, items, want_file, want_summary in [*trusted, *untrusted]:
             with self.subTest(name):
                 # given
-                with tempfile.TemporaryDirectory() as folder, mock.patch.dict(
-                    os.environ, {"MAPLE_FINDINGS_DIR": folder}
+                with (
+                    tempfile.TemporaryDirectory() as folder,
+                    tempfile.TemporaryDirectory() as decisions_folder,
+                    mock.patch.dict(
+                        os.environ,
+                        {"MAPLE_FINDINGS_DIR": folder, "MAPLE_DECISIONS_DIR": decisions_folder},
+                    ),
+                    mock.patch.object(findings, "trusted_decisions_folder", return_value=Path(decisions_folder)),
                 ):
                     path = os.path.join(folder, f"{KEY}.json")
                     if existing is not None:
                         with open(path, "w") as handle:
                             json.dump(existing, handle)
+                    if decisions is not None:
+                        Path(decisions_folder, f"{KEY}.json").write_text(json.dumps(decisions))
 
                     # when
                     got = findings.write(KEY, HEAD, items, NOW)
@@ -457,6 +533,54 @@ class TestWrite(unittest.TestCase):
                     with open(path) as handle:
                         self.assertEqual(json.load(handle), want_file)
                     self.assertEqual(got, want_summary)
+                    self.assertEqual(os.listdir(folder), [f"{KEY}.json"])
+
+        errors = [
+            ("a decisions file that is not valid JSON", None, "{", f"reading decisions: {KEY}.json: not valid JSON"),
+            (
+                "a decisions file that is not a list",
+                None,
+                json.dumps({"id": "F1"}),
+                f"reading decisions: {KEY}.json: not a decisions file",
+            ),
+            (
+                "a decisions folder other than the trusted one",
+                Path("/m/decisions"),
+                json.dumps([]),
+                "refusing decisions folder {folder}: only /m/decisions is trusted",
+            ),
+        ]
+
+        for name, trusted_folder, decisions_text, want_error in errors:
+            with self.subTest(name):
+                # given
+                existing = json.dumps(old_file([stored("F1", decision=DECIDED)]))
+                with (
+                    tempfile.TemporaryDirectory() as folder,
+                    tempfile.TemporaryDirectory() as decisions_folder,
+                    mock.patch.dict(
+                        os.environ,
+                        {"MAPLE_FINDINGS_DIR": folder, "MAPLE_DECISIONS_DIR": decisions_folder},
+                    ),
+                    mock.patch.object(
+                        findings,
+                        "trusted_decisions_folder",
+                        return_value=trusted_folder or Path(decisions_folder),
+                    ),
+                ):
+                    path = os.path.join(folder, f"{KEY}.json")
+                    with open(path, "w") as handle:
+                        handle.write(existing)
+                    Path(decisions_folder, f"{KEY}.json").write_text(decisions_text)
+
+                    # when
+                    with self.assertRaises(ValueError) as raised:
+                        findings.write(KEY, HEAD, [item()], NOW)
+
+                    # then
+                    self.assertEqual(str(raised.exception), want_error.format(folder=decisions_folder))
+                    with open(path) as handle:
+                        self.assertEqual(handle.read(), existing)
                     self.assertEqual(os.listdir(folder), [f"{KEY}.json"])
 
 
@@ -1030,8 +1154,14 @@ class TestMain(unittest.TestCase):
                 stdout = io.StringIO()
                 stderr = io.StringIO()
                 code = 0
-                with tempfile.TemporaryDirectory() as folder, mock.patch.dict(
-                    os.environ, {"MAPLE_FINDINGS_DIR": folder}
+                with (
+                    tempfile.TemporaryDirectory() as folder,
+                    tempfile.TemporaryDirectory() as decisions_folder,
+                    mock.patch.dict(
+                        os.environ,
+                        {"MAPLE_FINDINGS_DIR": folder, "MAPLE_DECISIONS_DIR": decisions_folder},
+                    ),
+                    mock.patch.object(findings, "trusted_decisions_folder", return_value=Path(decisions_folder)),
                 ):
                     path = os.path.join(folder, f"{KEY}.json")
                     if existing is not None:
@@ -1136,8 +1266,15 @@ class TestMain(unittest.TestCase):
                 # given
                 stdout = io.StringIO()
                 stderr = io.StringIO()
-                with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryDirectory() as repo, mock.patch.dict(
-                    os.environ, {"MAPLE_FINDINGS_DIR": folder}
+                with (
+                    tempfile.TemporaryDirectory() as folder,
+                    tempfile.TemporaryDirectory() as repo,
+                    tempfile.TemporaryDirectory() as decisions_folder,
+                    mock.patch.dict(
+                        os.environ,
+                        {"MAPLE_FINDINGS_DIR": folder, "MAPLE_DECISIONS_DIR": decisions_folder},
+                    ),
+                    mock.patch.object(findings, "trusted_decisions_folder", return_value=Path(decisions_folder)),
                 ):
                     base = commit_files(repo, files)
                     args = ["findings.py", "write", KEY, "--head", HEAD, "--base", base]

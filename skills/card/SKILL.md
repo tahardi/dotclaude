@@ -269,11 +269,12 @@ to decide. Severity is advisory: the pass never blocks the card, and it posts no
      kind of vulnerability, such as `command-injection` or `secret-in-logs`. `code` is the vulnerable lines copied
      exactly from the file. `line` is the first of those lines, or `null` for a dependency.
    - Return one finding per weakness, not one per place. When the same weakness, with the same `class`, the same cause,
-     and the same fix, shows up in several places, return one finding with its `identity` and `line` on the first
-     place in diff order. Its `what` ends with "The same problem is in N other places.", or "The same problem is in 1
-     other place." when N is 1, and its `defense` says to apply the fix at every one. Different causes in the same
-     `class` stay separate findings. Never group a place the model accepts or tracks with other places. Put a group's
-     `identity` and `line` on its most severe place, and rate the group at that place's severity.
+     and the same fix, shows up in several places, return one finding. Its `what` ends with "The same problem is in N
+     other places:" and lists each one as `<file>:<line>`, or "The same problem is in 1 other place:" when N is 1, so
+     Taylor sees every place a decision covers. Its `defense` says to apply the fix at every one. When the list does not
+     fit in `what`, split the group into several findings. Different causes in the same `class` stay separate findings.
+     Never group a place the model accepts or tracks with other places. Put a group's `identity` and `line` on its most
+     severe place, and rate the group at that place's severity.
    - Write for a person, not a security expert: short plain sentences, and no function, variable, or file names in the
      prose where a plain description works. `title` is one line of 120 characters or less. `what` says what the
      problem is. `how` names who attacks and what they can reach, such as "anyone who can open a pull request".
@@ -391,13 +392,15 @@ commit. The card's findings file is `<KEY>.json` in `$MAPLE_FINDINGS_DIR` (defau
 2. **Fix now** (`decision.kind` is `fix-now`): for a `code` finding whose class is not `trust-model-change` or
    `trust-model-update`, first sweep the worktree for every other place with the same weakness: save the finding's
    `code` to a new scratchpad file with the Write tool, search with `rg -F -f <file>` so its text never goes on the
-   command line, and read each hit to keep only those with the same `class` and cause. Fix the
-   named place and every hit in the same commit, test-first as in Workflow step 6, with a test for each kind of place.
-   If the sweep goes past about 50 changed lines beyond the named place, or reaches code outside this card's feature,
-   fix only the named place and the hits in this PR's files, and file the rest as one Fix later card as in step 3,
-   without its `findings.py applied` line. That card's Problem and Done when bullets are about the places left, and
-   its description lists each one as `<file>:<line>`. Fix any other finding test-first as in Workflow step 6,
-   with no sweep. Run `make pre-pr` until it exits 0, and commit. Then run `findings.py applied KEY <id> --commit <short sha>`.
+   command line, and read each hit to keep only those with the same `class` and cause. Fix the named place and the hits
+   in this PR's files, from `git -C <worktree> diff --name-only "$(git -C <worktree> merge-base origin/main HEAD)"`, in
+   the same commit, test-first as in Workflow step 6, with a test for each kind of place. Never edit a hit outside this
+   PR's files: Taylor decided on the places in the finding, not on others. If the hits in this PR's files go past about
+   50 changed lines beyond the named place, fix only the named place. File every hit left unfixed as one Fix later card
+   as in step 3, without its `findings.py applied` line. That card's Problem and Done when bullets are about the places
+   left, and its description lists each one as `<file>:<line>`. Fix any other finding test-first as in Workflow step 6,
+   with no sweep. Run `make pre-pr` until it exits 0, and commit. Then run
+   `findings.py applied KEY <id> --commit <short sha>`.
    - For class `trust-model-change`, the fix is to revert that edit to the model file.
    - For class `trust-model-update`, the fix is to edit both `.maple/trust-model.yaml` and
      `docs/security/trust-model.md` as the finding's defense proposes, with a `## What We Trust` bullet for any new

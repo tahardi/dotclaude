@@ -394,8 +394,8 @@ commit. The card's findings file is `<KEY>.json` in `$MAPLE_FINDINGS_DIR` (defau
    If the sweep goes past about 50 changed lines beyond the named place, or reaches code outside this card's feature,
    fix only the named place and the hits in this PR's files, and file the rest as one Fix later card as in step 3,
    without its `findings.py applied` line. That card's Problem and Done when bullets are about the places left, and
-   its description lists each one as `<file>:<line>`. Other findings get no sweep: fix it test-first as in Workflow
-   step 6. Run `make pre-pr` until it exits 0, and commit. Then run `findings.py applied KEY <id> --commit <short sha>`.
+   its description lists each one as `<file>:<line>`. Fix any other finding test-first as in Workflow step 6,
+   with no sweep. Run `make pre-pr` until it exits 0, and commit. Then run `findings.py applied KEY <id> --commit <short sha>`.
    - For class `trust-model-change`, the fix is to revert that edit to the model file.
    - For class `trust-model-update`, the fix is to edit both `.maple/trust-model.yaml` and
      `docs/security/trust-model.md` as the finding's defense proposes, with a `## What We Trust` bullet for any new

@@ -2,7 +2,6 @@ import hashlib
 import json
 import os
 import re
-import stat
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -44,35 +43,36 @@ def findings_path(key: str) -> Path:
     return Path(folder) / f"{key}.json"
 
 
-def session_can_write(folder: Path) -> bool:
-    probe = folder / f".write-probe.{os.getpid()}"
+MANAGED_SETTINGS = Path("/etc/claude-code/managed-settings.json")
+
+
+def trusted_decisions_folder() -> Path:
     try:
-        probe.touch()
+        settings = json.loads(MANAGED_SETTINGS.read_text())
     except FileNotFoundError:
-        return False
-    except OSError:
-        return session_can_change_mode(folder)
-    probe.unlink(missing_ok=True)
-    return True
+        return Path(os.path.expanduser("~/.config/maple/decisions"))
+    except OSError as error:
+        raise ValueError(f"reading managed settings: {MANAGED_SETTINGS.name}: {error.strerror}") from error
+    except ValueError as error:
+        raise ValueError(f"reading managed settings: {MANAGED_SETTINGS.name}: not valid JSON") from error
 
-
-def session_can_change_mode(folder: Path) -> bool:
-    try:
-        os.chmod(folder, stat.S_IMODE(folder.stat().st_mode))
-    except OSError:
-        return False
-    return True
+    env = settings.get("env") if isinstance(settings, dict) else None
+    pinned = env.get("MAPLE_DECISIONS_DIR") if isinstance(env, dict) else None
+    if isinstance(pinned, str) and pinned:
+        return Path(pinned)
+    return Path(os.path.expanduser("~/.config/maple/decisions"))
 
 
 def decisions_path(key: str) -> Path:
     folder = os.environ.get("MAPLE_DECISIONS_DIR")
-    from_env = bool(folder) or bool(os.environ.get("MAPLE_FINDINGS_DIR"))
     if not folder:
         findings_dir = os.environ.get("MAPLE_FINDINGS_DIR") or os.path.expanduser("~/.config/maple/findings")
         folder = str(Path(findings_dir).parent / "decisions")
-    if from_env and session_can_write(Path(folder)):
-        raise ValueError(f"refusing decisions folder {folder}: this session can write it or change its mode")
-    return Path(folder) / f"{key}.json"
+
+    trusted = trusted_decisions_folder()
+    if Path(folder) != trusted:
+        raise ValueError(f"refusing decisions folder {folder}: only {trusted} is trusted")
+    return trusted / f"{key}.json"
 
 
 def read_decisions(key: str) -> list:

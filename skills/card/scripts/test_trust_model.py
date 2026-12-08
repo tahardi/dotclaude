@@ -642,7 +642,7 @@ class TestMain(unittest.TestCase):
                 with (
                     contextlib.chdir(directory),
                     mock.patch.dict(os.environ, {"MAPLE_FINDINGS_DIR": store, "MAPLE_DECISIONS_DIR": decisions}),
-                    mock.patch.object(trust_model.findings, "session_can_write", return_value=False),
+                    mock.patch.object(trust_model.findings, "trusted_decisions_folder", return_value=Path(decisions)),
                     mock.patch("sys.argv", argv),
                     contextlib.redirect_stdout(stdout),
                     contextlib.redirect_stderr(stderr),

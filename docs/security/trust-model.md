@@ -15,8 +15,7 @@ desktop sessions were agentic, and any change to the skill scripts is rated as i
 - `vm-exits`: the parts of the VM settings that open a path out of the VM, such as MCP servers, hooks, folders the
   desktop reads, connectors, and marketplaces. If lost, a VM session reaches the desktop, the full vault, or
   claude.ai connectors.
-- `claude-config`: the instructions and skills every session follows. If lost, every session follows bad
-  instructions.
+- `claude-config`: the instructions and skills every session follows. If lost, every session follows bad instructions. Gap: anything in the VM running as the VM user outside a Claude tool call can repoint the skills link, so sessions load skills no PR reviewed.
 - `plugin-allowlist`: the pinned plugins and marketplaces, with cloud and telemetry features off. If lost, outside
   code runs in every session or data leaves.
 - `vm-tokens`: the hour-long GitHub token and Jira bot token the skill scripts use. If lost, someone can push PRs to

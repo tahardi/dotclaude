@@ -55,6 +55,7 @@ class TestTrustModelDoc(unittest.TestCase):
             ("main-to-vm entry", lambda: entry_text("boundaries", "main-to-vm"), ["skills link", "repoint"]),
             ("main-to-vm bullet", lambda: bullet("- `main-to-vm`:"), ["skills link", "repoint"]),
             ("claude-config asset", lambda: entry_text("assets", "claude-config"), ["skills link", "repoint"]),
+            ("claude-config bullet", lambda: bullet("- `claude-config`:"), ["skills link", "repoint"]),
             ("build paragraph", lambda: paragraph("## Build, Deploy, and Monitor"), ["skills link"]),
         ]
 

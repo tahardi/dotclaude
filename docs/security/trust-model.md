@@ -15,8 +15,7 @@ desktop sessions were agentic, and any change to the skill scripts is rated as i
 - `vm-exits`: the parts of the VM settings that open a path out of the VM, such as MCP servers, hooks, folders the
   desktop reads, connectors, and marketplaces. If lost, a VM session reaches the desktop, the full vault, or
   claude.ai connectors.
-- `claude-config`: the instructions and skills every session follows. If lost, every session follows bad
-  instructions.
+- `claude-config`: the instructions and skills every session follows. If lost, every session follows bad instructions. Gap: anything in the VM running as the VM user outside a Claude tool call can repoint the skills link, so sessions load skills no PR reviewed.
 - `plugin-allowlist`: the pinned plugins and marketplaces, with cloud and telemetry features off. If lost, outside
   code runs in every session or data leaves.
 - `vm-tokens`: the hour-long GitHub token and Jira bot token the skill scripts use. If lost, someone can push PRs to
@@ -48,8 +47,7 @@ through a merged PR.
 - `pr-to-main`: PRs from VM sessions and forks, then the merge. Checked by the main ruleset and its required checks,
   pinned actions, a read-only token, and Taylor merging the reviewed commit from Maple. Gaps: 0 approvals are
   required, and until Xena runs, card sessions on the desktop merge PRs themselves, not pinned to the reviewed commit.
-- `main-to-vm`: files copied root-owned into the VM. The VM user cannot change them, and the guard suite reruns. Gap:
-  the installed commit is not recorded.
+- `main-to-vm`: files copied root-owned into the VM, with skills reached through a skills link in the VM user's own Claude folder. The VM user cannot change the copied files, the install test checks the link's target and the Claude folder's owner and mode, and the guard suite reruns. Gap: the installed commit is not recorded, and anything running as the VM user outside a Claude tool call can repoint the skills link at a folder it controls.
 - `main-to-desktop`: symlinks into the main checkout. The audit reports local changes and unpushed commits.
 - `sessions-to-scripts`: finding JSON, card text, review threads, and scanned files. Checked by schema and length
   checks, card key patterns, summaries passed through files, and models read from the base commit. Gap: the Jira
@@ -84,13 +82,11 @@ Any part that runs Claude can be misled, so its trust is a best effort and its l
 - `plugin-list`: trusted with naming the only outside code sessions run. Limited by the VM's marketplace list, the
   proxy allowlist, the audit, and the VM settings test on every PR. Gap: the desktop loads whatever is installed until
   the audit runs.
-- `install-script`: trusted with putting reviewed files in place. Limited by the root-owned VM copy, the guard suite,
-  and the audit. Gap: the installed commit is not recorded.
+- `install-script`: trusted with putting reviewed files in place, and with creating the VM user's own Claude folder and a skills link into the root-owned copy. Limited by the root-owned VM copy, the guard suite, and the audit. Gap: the installed commit is not recorded. Gap: the skills link sits in the VM user's own Claude folder, so anything running as the VM user outside a Claude tool call, such as a plugin hook, a helper server, or a build script, can repoint it at a folder it controls, and sessions would load skills from there. Managed deny rules and the sandbox's write list stop only a session's own tools.
 - `statusline`: trusted with drawing session data. Limited by being read-only with the session's own rights.
 - `ci`: trusted with running the checks on every PR. Limited by a read-only token, no secrets, and pinned actions.
-- `vm-sessions`: trusted with card work as a best effort. Limited by the VM wall, scoped short-lived tokens, and no
-  merge or approve.
-- `vm-memory`: trusted with giving VM sessions reviewed lasting context as a best effort. Limited by managed deny rules on the folder, the VM sandbox's write list leaving it out, and the VM settings test checking both. Xena, not this repo, imports the reviewed memory at build and exports it hourly for Taylor's review. Gap: anything in the VM running as `dev` outside a Claude tool call can still write the folder, because it is in `dev`'s home. Gap: the memory plugin's own store is still writable by sessions.
+- `vm-sessions`: trusted with card work as a best effort. Limited by the VM wall, scoped short-lived tokens, no merge or approve, and managed deny rules that stop the file tools from writing instruction files and Claude folders beside the code. Gap: shell commands can still write those files, and the git hooks, git config, and loop files, because the Linux sandbox ignores the rules' wildcard paths. Gap: anything in the VM running as `dev` outside a Claude tool call can still write those files.
+- `vm-memory`: trusted with giving VM sessions reviewed lasting context as a best effort. Limited by managed deny rules on the folder, the VM sandbox's write list leaving it out, and the VM settings test checking both. Xena, not this repo, imports the reviewed memory at build and exports it hourly for Taylor's review. Gap: anything in the VM running as `dev` outside a Claude tool call can still write the folder, because it is in `dev`'s home. The managed rules also refuse the memory plugin's write tools, by their names in the pinned 13.28.0 and in later versions, and session writes to its store. Gap: the plugin's own capture runs in its hooks and worker outside any tool call, so a session can still influence what gets stored by what it says.
 - `learn-session`: trusted with writing lesson text, quizzes, and tie-ins that Maple shows and grades, and adding learning records and glossary terms from Taylor's answers. Limited by the vault gateway's path rules, which keep each note's frontmatter and stamp the VM mark, Maple's lesson path pattern, link allowlist, and block checks, the lesson check script, and desktop lesson runs refusing VM-marked notes. Gap: every VM session can write the lesson folder, so lessons, the glossary, and the records are only as trusted as the least trusted VM session. Gap: nothing protects the answers file from VM sessions.
 - `desktop-claude`: trusted with interactive help as a best effort. Limited by prompt mode for anything outside the
   sandbox; sandboxed Bash runs without a prompt, bound by the sandbox, the network allowlist, and the deny rules.
@@ -106,11 +102,7 @@ Any part that runs Claude can be misled, so its trust is a best effort and its l
 
 ## Build, Deploy, and Monitor
 
-Built with `make pre-pr` and GitHub Actions on every PR and push to main, with pinned actions and weekly Dependabot
-updates for actions; the gitleaks pin is not kept current. The desktop links to the main checkout and goes live at a
-pull; the VM copies files root-owned at build time; neither records the installed commit. Watched by `/audit`, the
-plugin drift check, the guard suite, the security pass reading this model from the base commit, and the desktop
-command log.
+Built with `make pre-pr` and GitHub Actions on every PR and push to main, with pinned actions and weekly Dependabot updates for actions; the gitleaks pin is not kept current. The desktop links to the main checkout and goes live at a pull; the VM copies files root-owned at build time and makes the VM user's own Claude folder with a skills link into that copy; neither records the installed commit. Watched by `/audit`, the plugin drift check, the guard suite, the security pass reading this model from the base commit, and the desktop command log.
 
 ## Accepted Risks
 

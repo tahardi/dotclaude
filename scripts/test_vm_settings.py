@@ -544,6 +544,7 @@ class TestVmSettings(unittest.TestCase):
         self.assertIs(settings["sandbox"]["allowUnsandboxedCommands"], False)
         self.assertEqual(settings["permissions"].get("defaultMode", "default"), "default")
         self.assertEqual(settings["env"]["DISABLE_UPDATES"], "1")
+        self.assertIn("Read(~/.claude/bash-commands.log)", settings["permissions"]["deny"], "letting Claude read the log")
 
     def test_desktop_git_writes(self):
         # given

@@ -49,6 +49,7 @@
       "Read(~/.npmrc)",
       "Read(~/.npm/**)",
       "Read(~/.pypirc)",
+      "Read(~/.claude/bash-commands.log)",
       "Skill(caveman:caveman-setup)",
       "Skill(caveman:caveman-discover)",
       "Skill(caveman:caveman-evidence-review)",

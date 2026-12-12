@@ -40,7 +40,7 @@ desktop() {
 }
 
 vm() {
-	local skill file mem_settings
+	local skill file mem_settings mem_config
 
 	install -D -m 0644 "$repo/settings/vm-managed.json" "$managed_dir/managed-settings.json"
 	install -D -m 0644 "$repo/settings/vm-managed-mcp.json" "$managed_dir/managed-mcp.json"
@@ -61,10 +61,20 @@ vm() {
 	mem_settings=$vm_home/.claude-mem/settings.json
 	install -d -o "$(stat -c %U "$vm_home")" -g "$(stat -c %G "$vm_home")" -m 0700 "$vm_home/.claude-mem"
 
-	if [[ ! -f "$mem_settings" ]]; then
-		install -m 0600 -o "$(stat -c %U "$vm_home")" -g "$(stat -c %G "$vm_home")" /dev/null "$mem_settings"
-		printf '{\n  "CLAUDE_MEM_LOCAL_API_TOKEN": "%s"\n}\n' \
-			"$(od -An -tx1 -N32 /dev/urandom | tr -d ' \n')" >"$mem_settings"
+	if ! jq -e '.CLAUDE_MEM_LOCAL_API_TOKEN // "" | test("\\S")' "$mem_settings" >/dev/null 2>&1; then
+		mem_config='{}'
+		[[ ! -s "$mem_settings" ]] || mem_config=$(<"$mem_settings")
+		mem_config=$(token=$(od -An -tx1 -N32 /dev/urandom | tr -d ' \n') \
+			jq '.CLAUDE_MEM_LOCAL_API_TOKEN = env.token' <<<"$mem_config")
+
+		install \
+			-m 0600 \
+			-o "$(stat -c %U "$vm_home")" \
+			-g "$(stat -c %G "$vm_home")" \
+			/dev/null \
+			"$mem_settings.new"
+		printf '%s\n' "$mem_config" >"$mem_settings.new"
+		mv -f "$mem_settings.new" "$mem_settings"
 	fi
 }
 

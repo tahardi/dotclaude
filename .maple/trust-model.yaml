@@ -106,11 +106,10 @@ components:
   - id: install-script
     what: >-
       The script that links the desktop files, copies the VM files, creates the VM user's own Claude folder with a
-      skills link into the root-owned copy, and generates the memory worker's local API token, which it is trusted
-      never to print
+      skills link into the root-owned copy, and generates the memory worker's local API token
     trusted_with: >-
-      Putting reviewed files in place, root-owned in the VM and linked on the desktop, and pointing the VM user's
-      skills folder at that root-owned copy
+      Putting reviewed files in place, root-owned in the VM and linked on the desktop, pointing the VM user's
+      skills folder at that root-owned copy, and generating the memory worker's local API token without printing it
     limited_by: >-
       The VM user being unable to change the installed copy, the guard suite rerunning, and the audit checking
       desktop links. Gap: the installed commit is not recorded. Gap: the skills link sits in the VM user's own Claude
@@ -145,12 +144,13 @@ components:
       refuse the memory plugin's write tools, by their names in the pinned 13.28.0 and in later versions, and the file
       tools on its store, which the sandbox's write list also leaves out. The plugin's worker takes saves over a port
       on the VM's own loopback, which sandboxed shell commands share, so install writes a local API token into the
-      worker's settings file, and the worker, in plugin versions that check the token, refuses every request but its
-      health probe without it. The managed read deny on that file, which the Linux sandbox honours because it names no
-      wildcard, keeps the token out of a session's reach. Gap: the plugin's own capture runs in its hooks and worker
-      outside any tool call, so a session can still influence what gets stored by what it says. Gap: anything in the
-      VM running as dev outside a Claude tool call reads dev's own files, the token included, and can still save
-      through the worker
+      worker's settings file, and the worker refuses every request but its health probe without it. The managed read
+      deny on that file, which the sandbox applies to shell commands, keeps the token out of a session's reach. Gap:
+      the plugin's own capture runs in its hooks and worker outside any tool call, so a session can still influence
+      what gets stored by what it says. Gap: anything in the VM running as dev outside a Claude tool call reads dev's
+      own files, the token included, and can still save through the worker. Gap: the VM installs the plugin's current
+      version, not the recorded one, and a version without the token check, which was confirmed in 15.18.4, ignores
+      the token with no error and leaves saves open
   - id: learn-session
     what: >-
       The /learn skill session, run by Maple in the VM, which reads and writes lesson notes, the glossary, and the

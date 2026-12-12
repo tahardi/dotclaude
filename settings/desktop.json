@@ -305,6 +305,5 @@
   },
   "alwaysThinkingEnabled": true,
   "tui": "fullscreen",
-  "skipDangerousModePermissionPrompt": true,
   "preferredNotifChannel": "terminal_bell"
 }

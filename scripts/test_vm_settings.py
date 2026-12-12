@@ -539,6 +539,11 @@ class TestVmSettings(unittest.TestCase):
         )
         self.assertTrue(skills)
         self.assertLessEqual(skills, set(settings["permissions"]["deny"]))
+        self.assertNotIn("skipDangerousModePermissionPrompt", settings)
+        self.assertIs(settings["sandbox"]["enabled"], True)
+        self.assertIs(settings["sandbox"]["allowUnsandboxedCommands"], False)
+        self.assertEqual(settings["permissions"].get("defaultMode", "default"), "default")
+        self.assertEqual(settings["env"]["DISABLE_UPDATES"], "1")
 
     def test_desktop_git_writes(self):
         # given

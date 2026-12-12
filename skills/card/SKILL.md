@@ -79,6 +79,16 @@ If rules 1 and 2 conflict, stop and ask the user.
    - Add a section listing each acceptance criterion with its evidence.
    - Add "Deviations from the card" and "Needs Taylor" sections, or write "None" in each.
    - Add a "Card impacts" section from "Card Impacts" below, or write "None".
+   - In a repo that builds the Xena VM (it has `vm/cloud-init/`), add one line at the top of "Needs Taylor":
+     `Rebuild the VM: no`, `no, apply by hand`, or `yes`, with one plain sentence why. Desktop code reaches Taylor
+     through `make install` of a release and never needs a rebuild. Only what the VM build installs does: anything in
+     `vm/cloud-init/`, the base image, mirror, or package list, and the pinned npm, Claude Code, or dotclaude versions.
+     A rebuild takes a long time and throws away the VM's worktrees and sessions, so for each VM change first look for
+     a way to apply it to the running VM: a root command through the guest agent (`sudo virsh -c qemu:///system
+     qemu-agent-command <vm> '{"execute":"guest-exec",...}'`, then `guest-exec-status` to read its output), a service
+     restart, or `xena vm provision`. When every VM change can be applied that way, write `no, apply by hand` and add
+     the steps as a Needs Taylor item that says what Taylor should see. Write `yes` only when one cannot, such as a new
+     base image or package set, and name that change.
    - Add one "Agent review" line: `Agent review: pending`. Agent Review sets it to `Agent review: N fixed, M questions`.
    - Add a "Tests" section: one bullet per test added or changed, naming the behavior it guards.
 11. **Comment on the card:** `jira.py comment KEY "PR: <url>"`.
@@ -472,7 +482,8 @@ waiting for Apply decisions in Maple. Never apply them here.
      contradicts CLAUDE.md, or is unclear, stop and ask.
    - Make the changes, following the Workflow rules: tests first where behavior changes, `make pre-pr` exits 0, plain
      new commits, `git push origin HEAD`.
-   - Update the PR body if the acceptance evidence, deviations, Needs Taylor list, or card impacts changed. A comment
+   - Update the PR body if the acceptance evidence, deviations, Needs Taylor list, rebuild line, or card impacts
+     changed. A comment
      that drops or changes a card impact counts as feedback; update the "Card impacts" section to match.
    - Reply to each comment. Inline threads: reply in the thread with `**Claude:** <what changed> in <short sha>`, then
      resolve it with the `resolveReviewThread` GraphQL mutation. Top-level comments and review bodies: one top-level

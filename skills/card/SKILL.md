@@ -11,7 +11,7 @@ Implement the card named in the arguments, get it green locally and in CI, and l
 
 **Arguments:** `$ARGUMENTS`. The first word is the card key (`[A-Z]+-\d+`). If the second word is `force`, skip the blocker check. If the second word is `close`, skip the Workflow and run only "Close" below.
 
-**Jira helper:** `python3 ~/.claude/skills/card/scripts/jira.py` with `get KEY`, `transition KEY STATUS`, `comment KEY TEXT`, `assign KEY`, `strike-blockers KEY`, `open-siblings KEY`, `update KEY [--add-labels a,b]`, `test-card PROJECT SUMMARY` (Markdown description on stdin), or `create PROJECT SUMMARY [--epic KEY] [--labels a,b] [--points N] [--blocked-by K1,K2] [--blocks K3]` (description on stdin). It reads credentials from `~/.config/jira/env`. Never print or echo that file.
+**Jira helper:** `python3 ~/.claude/skills/card/scripts/jira.py` with `get KEY`, `transition KEY STATUS`, `comment KEY TEXT`, `assign KEY`, `strike-blockers KEY`, `open-siblings KEY`, `versions PROJECT`, `update KEY [--add-labels a,b] [--fix-version V]`, `test-card PROJECT SUMMARY` (Markdown description on stdin), or `create PROJECT SUMMARY [--epic KEY] [--labels a,b] [--points N] [--fix-version V] [--blocked-by K1,K2] [--blocks K3]` (description on stdin). `--fix-version` takes a release name or a unique prefix of one, such as `1.0`; a card split out of another one takes that card's release. It reads credentials from `~/.config/jira/env`. Never print or echo that file.
 When a comment holds finding, card, or PR text, use the Write tool to save it to a new scratchpad file first and pass
 it as `"$(cat <file>)"`, so that text never goes on the command line itself.
 

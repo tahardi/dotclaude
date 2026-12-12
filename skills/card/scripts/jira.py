@@ -17,8 +17,9 @@ USAGE = """usage:
   python3 jira.py assign KEY              assign to the token's user unless already assigned to them
   python3 jira.py strike-blockers KEY     strike through Done blockers in the description's "Blocked by" line
   python3 jira.py open-siblings KEY       list cards in KEY's epic that are not Done
+  python3 jira.py versions PROJECT        list the project's releases with their dates
   python3 jira.py create PROJECT SUMMARY [--epic KEY] [--labels a,b] [--points N] [--blocked-by K1,K2] [--blocks K3]
-                                          [--type Epic] [--color C]
+                                          [--type Epic] [--color C] [--fix-version V]
                                           create a Task, or the --type given; the description is Markdown read
                                           from stdin and turned into Jira formatting;
                                           an Epic gets --color or the first color no other open epic uses;
@@ -30,7 +31,9 @@ USAGE = """usage:
   python3 jira.py list PROJECT [--label X]
                                           list open cards in PROJECT, optionally only those labeled X
   python3 jira.py update KEY [--description -] [--add-labels a,b] [--remove-labels c,d] [--points N] [--epic KEY]
-                                          update a card; --description - reads the Markdown description from stdin
+                             [--fix-version V]
+                                          update a card; --description - reads the Markdown description from stdin;
+                                          --fix-version takes a release name or a unique prefix of one ("1.0")
   python3 jira.py link BLOCKER BLOCKED    mark BLOCKER as blocking BLOCKED
   python3 jira.py attach KEY FILE         attach FILE to KEY
   python3 jira.py create-project KEY NAME create a team-managed Scrum project led by the token's user; prints the
@@ -187,6 +190,28 @@ def list_cards(project, label):
         print(f"{issue['key']} {f['issuetype']['name']} ({f['status']['name']}) epic={epic} {f['summary']}")
 
 
+def versions(project):
+    found = api("GET", f"/rest/api/3/project/{project}/versions")
+    if not found:
+        print(f"{project} has no releases")
+    for version in found:
+        state = "released" if version.get("released") else "unreleased"
+        print(f"{version['name']} {version.get('releaseDate', 'no date')} {state}")
+
+
+def pick_version(found, name, project):
+    exact = [v for v in found if v["name"] == name]
+    matches = exact or [v for v in found if v["name"].startswith(name)]
+    if len(matches) != 1:
+        names = ", ".join(v["name"] for v in found) or "none"
+        sys.exit(f"resolving release {name!r} in {project}: matched {len(matches)}; releases are {names}")
+    return matches[0]["id"]
+
+
+def version_id(project, name):
+    return pick_version(api("GET", f"/rest/api/3/project/{project}/versions"), name, project)
+
+
 def update(key, opts):
     fields, edits = {}, {}
     if opts.get("--description") == "-":
@@ -195,6 +220,8 @@ def update(key, opts):
         fields["parent"] = {"key": opts["--epic"]}
     if "--points" in opts:
         fields["customfield_10016"] = float(opts["--points"])
+    if "--fix-version" in opts:
+        fields["fixVersions"] = [{"id": version_id(key.split("-")[0], opts["--fix-version"])}]
     labels = [{"add": x} for x in opts.get("--add-labels", "").split(",") if x]
     labels += [{"remove": x} for x in opts.get("--remove-labels", "").split(",") if x]
     if labels:
@@ -226,6 +253,8 @@ def create(project, summary, opts):
         fields["parent"] = {"key": opts["--epic"]}
     if "--points" in opts:
         fields["customfield_10016"] = float(opts["--points"])
+    if "--fix-version" in opts:
+        fields["fixVersions"] = [{"id": version_id(project, opts["--fix-version"])}]
     color = opts.get("--color") or (next_epic_color(project) if fields["issuetype"]["name"] == "Epic" else None)
     new = api("POST", "/rest/api/3/issue", {"fields": fields})["key"]
     if color:
@@ -476,11 +505,16 @@ def main():
     if len(args) >= 3 and args[0] == "create" and re.fullmatch(r"[A-Z][A-Z0-9]+", args[1]):
         rest = args[3:]
         if len(rest) % 2 or any(
-            f not in ("--epic", "--labels", "--points", "--blocked-by", "--blocks", "--type", "--color")
+            f not in (
+                "--epic", "--labels", "--points", "--blocked-by", "--blocks", "--type", "--color", "--fix-version",
+            )
             for f in rest[::2]
         ):
             sys.exit(USAGE)
         create(args[1], args[2], dict(zip(rest[::2], rest[1::2])))
+        return
+    if len(args) == 2 and args[0] == "versions" and re.fullmatch(r"[A-Z][A-Z0-9]+", args[1]):
+        versions(args[1])
         return
     if len(args) == 3 and args[0] == "test-card" and re.fullmatch(r"[A-Z][A-Z0-9]+", args[1]):
         test_card(args[1], args[2])
@@ -506,7 +540,8 @@ def main():
     elif cmd == "open-siblings" and len(args) == 2:
         open_siblings(key)
     elif cmd == "update" and len(args) % 2 == 0 and all(
-        f in ("--description", "--add-labels", "--remove-labels", "--points", "--epic") for f in args[2::2]
+        f in ("--description", "--add-labels", "--remove-labels", "--points", "--epic", "--fix-version")
+        for f in args[2::2]
     ):
         update(key, dict(zip(args[2::2], args[3::2])))
     elif cmd == "link" and len(args) == 3 and re.fullmatch(r"[A-Z][A-Z0-9]+-\d+", args[2]):

@@ -57,9 +57,15 @@ CADENCE_ANCHOR = "2026-09-28"
 CADENCE_DAYS = 14
 
 
+ENV_PATH = "~/.config/jira/env"
+
+
 def load_env():
     env = {}
-    with open(os.path.expanduser("~/.config/jira/env")) as f:
+    path = os.path.expanduser(ENV_PATH)
+    if not os.path.exists(path):
+        return env
+    with open(path) as f:
         for line in f:
             line = line.strip()
             if "=" in line and not line.startswith("#"):
@@ -69,15 +75,22 @@ def load_env():
 
 
 ENV = load_env()
-AUTH = base64.b64encode(f"{ENV['JIRA_EMAIL']}:{ENV['JIRA_TOKEN']}".encode()).decode()
+
+
+def authorization():
+    missing = [k for k in ("JIRA_SITE", "JIRA_EMAIL", "JIRA_TOKEN") if not ENV.get(k)]
+    if missing:
+        sys.exit(f"reading {ENV_PATH}: missing {', '.join(missing)}")
+    return "Basic " + base64.b64encode(f"{ENV['JIRA_EMAIL']}:{ENV['JIRA_TOKEN']}".encode()).decode()
 
 
 def api(method, path, body=None):
+    header = authorization()
     req = urllib.request.Request(
         ENV["JIRA_SITE"] + path,
         method=method,
         data=json.dumps(body).encode() if body is not None else None,
-        headers={"Authorization": f"Basic {AUTH}", "Content-Type": "application/json", "Accept": "application/json"},
+        headers={"Authorization": header, "Content-Type": "application/json", "Accept": "application/json"},
     )
     try:
         with urllib.request.urlopen(req) as resp:
@@ -116,7 +129,7 @@ def get(key):
     print(render(f["description"]) if f.get("description") else "(no description)")
     for a in f.get("attachment") or []:
         if a["filename"].endswith("-full-card.md"):
-            req = urllib.request.Request(a["content"], headers={"Authorization": f"Basic {AUTH}"})
+            req = urllib.request.Request(a["content"], headers={"Authorization": authorization()})
             with urllib.request.urlopen(req) as resp:
                 print()
                 print(f"## Full card ({a['filename']})")
@@ -382,7 +395,7 @@ def attach(key, path):
         method="POST",
         data=body,
         headers={
-            "Authorization": f"Basic {AUTH}",
+            "Authorization": authorization(),
             "X-Atlassian-Token": "no-check",
             "Content-Type": f"multipart/form-data; boundary={boundary}",
         },

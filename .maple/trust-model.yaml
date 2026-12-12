@@ -50,14 +50,18 @@ components:
     what: The desktop settings file, linked as ~/.claude/settings.json
     trusted_with: >-
       Keeping desktop Claude in prompt mode, with the sandbox on, no unsandboxed retries, the deny rules, sandboxed
-      writes kept out of git hooks and config, and the network allowlist, which lets sandboxed commands download Jira
-      attachments from Atlassian's shared media host; sandboxed Bash runs without a prompt; git worktree remove,
+      writes in each main repo's git folder limited to objects, refs, logs, worktrees, and the fetch record, with its
+      main branch blocked and fetch pruning off, and the network allowlist, which lets sandboxed commands download
+      Jira attachments from Atlassian's shared media host; sandboxed Bash runs without a prompt; git worktree remove,
       git worktree prune, and git branch -D run outside the sandbox only with git's hooks and file watcher off, and
-      gh pr merge runs outside it only with --repo first, so no local git runs
+      gh pr merge runs outside it only with --repo first, so no local git runs; a session start hook outside the
+      sandbox recreates each repo's worktrees folder and turns off ref packing in Taylor's global git settings
     limited_by: >-
       Taylor's review of every PR that changes it, and the audit flagging any desktop setting that allows more. Gap:
       the media host is shared by every Atlassian site, so it also accepts uploads to other sites, and attachments
-      from any Jira author reach sessions (MPL-445)
+      from any Jira author reach sessions (MPL-445). Gap: sandboxed commands can still move any local branch but
+      main, which MPL-456 accepted and no card tracks. Gap: each worktree's own git files stay writable (MPL-457,
+      MPL-458)
   - id: vm-settings
     what: The VM managed settings and MCP list, installed root-owned in /etc/claude-code
     trusted_with: >-

@@ -222,6 +222,28 @@ class TestVmSettings(unittest.TestCase):
         ]:
             self.assertNotIn(rule, deny)
 
+    def test_memory_worker_token_stays_unreadable(self):
+        # given
+        settings = read_json(VM_MANAGED)
+
+        # when
+        deny = settings["permissions"]["deny"]
+        sandbox = settings["sandbox"]
+
+        # then
+        self.assertIn(
+            "Read(//home/dev/.claude-mem/settings.json)",
+            deny,
+            "keeping the memory worker's token out of reach of shell commands",
+        )
+        for key in ["allowRead", "denyRead"]:
+            self.assertNotIn(key, sandbox["filesystem"], "re-opening the memory worker's token file")
+        self.assertNotIn(
+            "allowLocalBinding",
+            sandbox["network"],
+            "a setting the Linux sandbox ignores is not protection",
+        )
+
     def test_code_folder_instruction_writes_are_denied(self):
         # given
         settings = read_json(VM_MANAGED)

@@ -40,7 +40,7 @@ desktop() {
 }
 
 vm() {
-	local skill file
+	local skill file mem_settings
 
 	install -D -m 0644 "$repo/settings/vm-managed.json" "$managed_dir/managed-settings.json"
 	install -D -m 0644 "$repo/settings/vm-managed-mcp.json" "$managed_dir/managed-mcp.json"
@@ -57,6 +57,15 @@ vm() {
 
 	install -d -o "$(stat -c %U "$vm_home")" -g "$(stat -c %G "$vm_home")" -m 0700 "$vm_home/.claude"
 	ln -sfn "$managed_dir/.claude/skills" "$vm_home/.claude/skills"
+
+	mem_settings=$vm_home/.claude-mem/settings.json
+	install -d -o "$(stat -c %U "$vm_home")" -g "$(stat -c %G "$vm_home")" -m 0700 "$vm_home/.claude-mem"
+
+	if [[ ! -f "$mem_settings" ]]; then
+		install -m 0600 -o "$(stat -c %U "$vm_home")" -g "$(stat -c %G "$vm_home")" /dev/null "$mem_settings"
+		printf '{\n  "CLAUDE_MEM_LOCAL_API_TOKEN": "%s"\n}\n' \
+			"$(od -An -tx1 -N32 /dev/urandom | tr -d ' \n')" >"$mem_settings"
+	fi
 }
 
 case "${1:-}" in

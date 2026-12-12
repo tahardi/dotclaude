@@ -168,6 +168,31 @@ test_vm_links_user_skills() {
 	echo "PASS ${FUNCNAME[0]}"
 }
 
+test_vm_writes_memory_worker_token() {
+	local managed_dir=$tmp_root/token/etc/claude-code vm_home=$tmp_root/token/home/dev
+	local settings=$vm_home/.claude-mem/settings.json before
+	mkdir -p "$vm_home"
+	MANAGED_DIR=$managed_dir VM_HOME=$vm_home "$repo/install.sh" vm >/dev/null
+
+	[[ -f "$settings" && ! -L "$settings" ]] || { fail "${FUNCNAME[0]}" "$settings is not a regular file"; return; }
+	[[ "$(stat -c %a "$settings")" == 600 ]] || { fail "${FUNCNAME[0]}" "$settings mode is not 600"; return; }
+	[[ "$(stat -c %a "$vm_home/.claude-mem")" == 700 ]] ||
+		{ fail "${FUNCNAME[0]}" ".claude-mem mode is not 700"; return; }
+	[[ "$(stat -c %U:%G "$settings")" == "$(stat -c %U:%G "$vm_home")" ]] ||
+		{ fail "${FUNCNAME[0]}" "$settings owner differs from the home folder's"; return; }
+	python3 -c 'import json, re, sys
+t = json.load(open(sys.argv[1])).get("CLAUDE_MEM_LOCAL_API_TOKEN", "")
+sys.exit(0 if re.fullmatch(r"[0-9a-f]{64}", t) else 1)' "$settings" ||
+		{ fail "${FUNCNAME[0]}" "token is not 64 hex characters"; return; }
+
+	before=$(sha256sum <"$settings")
+	MANAGED_DIR=$managed_dir VM_HOME=$vm_home "$repo/install.sh" vm >/dev/null
+
+	[[ "$(sha256sum <"$settings")" == "$before" ]] || { fail "${FUNCNAME[0]}" "token changed on re-run"; return; }
+
+	echo "PASS ${FUNCNAME[0]}"
+}
+
 test_unknown_target() {
 	setup
 
@@ -188,5 +213,6 @@ test_desktop_is_idempotent
 test_desktop_fresh_dir
 test_vm_installs_managed_files
 test_vm_links_user_skills
+test_vm_writes_memory_worker_token
 test_unknown_target
 exit "$((failures > 0))"

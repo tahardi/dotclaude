@@ -26,6 +26,14 @@ link() {
 	ln -s "$src" "$dst"
 }
 
+record_commit() {
+	local commit
+
+	commit=$(git -C "$repo" rev-parse HEAD)
+	printf '%s\n' "$commit" >"$1"
+	chmod 0644 "$1"
+}
+
 desktop() {
 	local skill
 
@@ -37,6 +45,8 @@ desktop() {
 	for skill in "${skills[@]}"; do
 		link "$repo/skills/$skill" "$claude_dir/skills/$skill"
 	done
+
+	record_commit "$claude_dir/dotclaude-commit"
 }
 
 vm() {
@@ -57,6 +67,7 @@ vm() {
 
 	install -d -o "$(stat -c %U "$vm_home")" -g "$(stat -c %G "$vm_home")" -m 0700 "$vm_home/.claude"
 	ln -sfn "$managed_dir/.claude/skills" "$vm_home/.claude/skills"
+	record_commit "$managed_dir/dotclaude-commit"
 }
 
 case "${1:-}" in

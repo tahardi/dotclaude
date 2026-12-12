@@ -111,8 +111,9 @@ components:
       Putting reviewed files in place, root-owned in the VM and linked on the desktop, and pointing the VM user's
       skills folder at that root-owned copy
     limited_by: >-
-      The VM user being unable to change the installed copy, the guard suite rerunning, and the audit checking
-      desktop links. Gap: the installed commit is not recorded. Gap: the skills link sits in the VM user's own Claude
+      The VM user being unable to change the installed copy, the guard suite rerunning, the audit checking desktop
+      links, and both sides recording the installed commit, which the audit reports. Gap: the audit reads the VM's
+      pinned commit, not the one the running VM recorded. Gap: the skills link sits in the VM user's own Claude
       folder, so anything in the VM running as dev outside a Claude tool call, such as a plugin hook, a helper
       server, or a build script, can repoint it at a folder it controls, and sessions would load skills from there;
       managed deny rules and the Bash sandbox's write list stop only a session's own tools
@@ -239,9 +240,9 @@ boundaries:
       a skills link in the VM user's own Claude folder
     checks: >-
       The VM user cannot change the copied files, the install test checks the link's target and the Claude folder's
-      owner and mode, and the guard suite reruns after any dotclaude change. Gap: the installed commit is not
-      recorded, and anything running as dev outside a Claude tool call can repoint the skills link at a folder it
-      controls
+      owner and mode, the guard suite reruns after any dotclaude change, and both sides record the installed commit
+      and the audit reports it. Gap: the audit reads the VM's pinned commit, not the one the running VM recorded, and
+      anything running as dev outside a Claude tool call can repoint the skills link at a folder it controls
   - id: main-to-desktop
     between: [install-script, desktop-settings, desktop-claude]
     crosses: Symlinks into the main checkout, so whatever is checked out goes live, uncommitted edits included
@@ -311,7 +312,8 @@ build:
     install.sh desktop links ~/.claude to the main checkout, so changes go live at Taylor's git pull; the VM build
     runs install.sh vm, which copies files root-owned into /etc/claude-code and points the VM user's own
     ~/.claude/skills at that root-owned copy, so changes reach the VM only through a merged PR and a reinstall.
-    Gap: the installed commit is not recorded on either side
+    Both sides record the installed commit and the audit reports it. Gap: the audit reads the VM's pinned commit, not
+    the one the running VM recorded
   monitored: >-
     /audit and xena audit check desktop config drift and plugin and MCP drift; the guard suite reruns after any
     dotclaude change and nightly; each security pass reads this model from the PR's base commit and raises any edit

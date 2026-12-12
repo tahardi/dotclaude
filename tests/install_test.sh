@@ -104,6 +104,20 @@ test_desktop_fresh_dir() {
 	echo "PASS ${FUNCNAME[0]}"
 }
 
+test_desktop_records_commit() {
+	setup
+	CLAUDE_DIR=$claude_dir \
+		GO_CACHE_DIR=$claude_dir/claude-go \
+		CARGO_CACHE_DIR=$claude_dir/claude-cargo \
+		"$repo/install.sh" desktop >/dev/null
+
+	[[ -f "$claude_dir/dotclaude-commit" &&
+		"$(cat "$claude_dir/dotclaude-commit")" == "$(git -C "$repo" rev-parse HEAD)" ]] ||
+		{ fail "${FUNCNAME[0]}" "dotclaude-commit does not hold HEAD"; return; }
+
+	echo "PASS ${FUNCNAME[0]}"
+}
+
 test_vm_installs_managed_files() {
 	local managed_dir=$tmp_root/vm/etc/claude-code
 	mkdir -p "$managed_dir"
@@ -138,6 +152,11 @@ test_vm_installs_managed_files() {
 		{ fail "${FUNCNAME[0]}" "statusline.sh mode is not 755"; return; }
 	cmp -s "$repo/statusline.sh" "$managed_dir/statusline.sh" ||
 		{ fail "${FUNCNAME[0]}" "statusline.sh differs"; return; }
+	[[ -f "$managed_dir/dotclaude-commit" &&
+		"$(cat "$managed_dir/dotclaude-commit")" == "$(git -C "$repo" rev-parse HEAD)" ]] ||
+		{ fail "${FUNCNAME[0]}" "vm dotclaude-commit does not hold HEAD"; return; }
+	[[ "$(stat -c %a "$managed_dir/dotclaude-commit")" == 644 ]] ||
+		{ fail "${FUNCNAME[0]}" "dotclaude-commit mode is not 644"; return; }
 	[[ ! -e "$managed_dir/.claude/skills/card/stale.md" ]] || { fail "${FUNCNAME[0]}" "stale skill file kept"; return; }
 	[[ "$(stat -c %a "$managed_dir/.claude/skills/card/scripts")" == 755 ]] ||
 		{ fail "${FUNCNAME[0]}" "skill folder mode is not 755"; return; }
@@ -186,6 +205,7 @@ test_desktop_links_files
 test_desktop_backs_up_and_keeps_other_skills
 test_desktop_is_idempotent
 test_desktop_fresh_dir
+test_desktop_records_commit
 test_vm_installs_managed_files
 test_vm_links_user_skills
 test_unknown_target

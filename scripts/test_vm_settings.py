@@ -124,6 +124,12 @@ class TestVmSettings(unittest.TestCase):
         ]:
             self.assertEqual(settings["env"][key], "1", key)
         self.assertEqual(settings["env"]["ENABLE_CLAUDEAI_MCP_SERVERS"], "false")
+        self.assertEqual(settings["env"]["CARGO_HOME"], "/home/dev/.cache/claude-cargo")
+        vm_write = [p.replace("~", "/home/dev", 1).rstrip("/") for p in sandbox["filesystem"]["allowWrite"]]
+        self.assertTrue(
+            any(settings["env"]["CARGO_HOME"].startswith(p + "/") for p in vm_write),
+            "writing CARGO_HOME outside allowWrite",
+        )
         self.assertEqual(
             settings["env"]["MAPLE_HOOKS_FILE"],
             "/home/dev/.xena/hooks.jsonl",
@@ -529,6 +535,18 @@ class TestVmSettings(unittest.TestCase):
             self.assertFalse(
                 any(shared == p.rstrip("/") or shared.startswith(p.rstrip("/") + "/") for p in allow_write),
                 f"sharing Go cache {path} with unsandboxed commands",
+            )
+        cargo_home = settings["env"]["CARGO_HOME"]
+        self.assertEqual(cargo_home, "/home/bear/.cache/claude-cargo", "writing cargo home outside claude-cargo")
+        self.assertTrue(
+            any(cargo_home == p or cargo_home.startswith(p + "/") for p in allow_write),
+            "writing CARGO_HOME outside allowWrite",
+        )
+        for path in ["~/.cargo", "~/.rustup", "~/.risc0"]:
+            shared = path.replace("~", "/home/bear", 1)
+            self.assertFalse(
+                any(shared == p.rstrip("/") or shared.startswith(p.rstrip("/") + "/") for p in allow_write),
+                f"sharing Rust cache {path} with unsandboxed commands",
             )
         for plugin, feature, (off, got) in results:
             self.assertTrue(off, f"{plugin}/{feature}: {got}")

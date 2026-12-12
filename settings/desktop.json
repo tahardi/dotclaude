@@ -15,6 +15,7 @@
     "GOCACHE": "/home/bear/.cache/claude-go/build",
     "GOLANGCI_LINT_CACHE": "/home/bear/.cache/claude-go/golangci-lint",
     "GOTMPDIR": "/home/bear/.cache/claude-go/tmp",
+    "CARGO_HOME": "/home/bear/.cache/claude-cargo",
     "GIT_CONFIG_COUNT": "1",
     "GIT_CONFIG_KEY_0": "fetch.prune",
     "GIT_CONFIG_VALUE_0": "false"
@@ -170,6 +171,7 @@
     "failIfUnavailable": true,
     "filesystem": {
       "allowWrite": [
+        "~/.cache/claude-cargo",
         "~/.cache/claude-go",
         "~/Documents/code/wts",
         "~/Documents/code/dig-days/.git/objects",

@@ -47,8 +47,8 @@ install script, the status bar, CI, and the Claude sessions on each side. Change
 through a merged PR.
 
 - `pr-to-main`: PRs from VM sessions and forks, then the merge. Checked by the main ruleset and its required checks,
-  pinned actions, a read-only token, and Taylor merging the reviewed commit from Maple. Gaps: 0 approvals are
-  required, and until Xena runs, card sessions on the desktop merge PRs themselves, not pinned to the reviewed commit.
+  pinned actions, a read-only token, and Taylor merging the reviewed commit from Maple. Until Xena runs, card sessions
+  on the desktop also merge, only at the commit Taylor's review was on. Gap: 0 approvals are required.
 - `main-to-vm`: files copied root-owned into the VM, with skills reached through a skills link in the VM user's own Claude folder. The VM user cannot change the copied files, the install test checks the link's target and the Claude folder's owner and mode, and the guard suite reruns. Gap: the installed commit is not recorded, and anything running as the VM user outside a Claude tool call can repoint the skills link at a folder it controls.
 - `main-to-desktop`: symlinks into the main checkout. The audit reports local changes and unpushed commits.
 - `sessions-to-scripts`: finding JSON, card text, review threads, and scanned files. Checked by schema and length
@@ -80,10 +80,10 @@ Any part that runs Claude can be misled, so its trust is a best effort and its l
 - `instructions`: trusted with how every session behaves. Nothing enforces it; the VM wall, scoped tokens, and
   Maple's checks carry the weight.
 - `skills`: trusted with steering each card through the security pass and the PR without merging unapproved. Limited
-  by VM tokens that cannot merge, Maple's pinned merge, decisions kept in Maple, and models read from the base commit.
-  Gap: until Xena runs, card sessions on the desktop merge PRs themselves, not pinned to the reviewed commit. Gap:
-  applying finding decisions skips the security pass when nothing changed since the last pass reviewed the local
-  worktree, and it does not check the PR's head on GitHub.
+  by VM tokens that cannot merge, Maple's pinned merge, card sessions on the desktop merging only at the commit
+  Taylor's review was on, decisions kept in Maple, and models read from the base commit. Gap: applying
+  finding decisions skips the security pass when nothing changed since the last pass reviewed the local worktree, and
+  it does not check the PR's head on GitHub.
 - `skill-scripts`: trusted with the VM tokens and with writing and filtering findings. Limited by the VM sandbox, narrow tokens, Maple's schema checks, decisions read only from the copy Maple pushes into the VM, which sessions' own tools cannot edit, and unit tests. Gap: a change that quietly drops findings is caught only by tests and review. Gap: until Xena runs, desktop card sessions run these scripts with Taylor's own Jira token.
 - `plugin-list`: trusted with naming the only outside code sessions run. Limited by the VM's marketplace list, the
   proxy allowlist, the audit, and the VM settings test on every PR. Gap: the desktop loads whatever is installed until

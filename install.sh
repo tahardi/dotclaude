@@ -40,7 +40,7 @@ desktop() {
 }
 
 vm() {
-	local skill file mem_settings mem_config
+	local skill file mem_settings mem_config as_owner=()
 
 	install -D -m 0644 "$repo/settings/vm-managed.json" "$managed_dir/managed-settings.json"
 	install -D -m 0644 "$repo/settings/vm-managed-mcp.json" "$managed_dir/managed-mcp.json"
@@ -58,23 +58,27 @@ vm() {
 	install -d -o "$(stat -c %U "$vm_home")" -g "$(stat -c %G "$vm_home")" -m 0700 "$vm_home/.claude"
 	ln -sfn "$managed_dir/.claude/skills" "$vm_home/.claude/skills"
 
+	if ((EUID == 0)); then
+		as_owner=(
+			setpriv
+			--reuid "$(stat -c %u "$vm_home")"
+			--regid "$(stat -c %g "$vm_home")"
+			--clear-groups
+		)
+	fi
+
 	mem_settings=$vm_home/.claude-mem/settings.json
-	install -d -o "$(stat -c %U "$vm_home")" -g "$(stat -c %G "$vm_home")" -m 0700 "$vm_home/.claude-mem"
+	"${as_owner[@]}" install -d -m 0700 "$vm_home/.claude-mem"
 
-	if ! jq -e '.CLAUDE_MEM_LOCAL_API_TOKEN // "" | test("\\S")' "$mem_settings" >/dev/null 2>&1; then
-		mem_config='{}'
-		[[ ! -s "$mem_settings" ]] || mem_config=$(<"$mem_settings")
+	if ! "${as_owner[@]}" jq -e '.CLAUDE_MEM_LOCAL_API_TOKEN // "" | test("\\S")' "$mem_settings" >/dev/null 2>&1; then
+		mem_config=$("${as_owner[@]}" cat "$mem_settings" 2>/dev/null || true)
 		mem_config=$(token=$(od -An -tx1 -N32 /dev/urandom | tr -d ' \n') \
-			jq '.CLAUDE_MEM_LOCAL_API_TOKEN = env.token' <<<"$mem_config")
+			jq -s '(.[0] // {}) | .CLAUDE_MEM_LOCAL_API_TOKEN = env.token' <<<"$mem_config" 2>/dev/null) ||
+			{ echo "reading $mem_settings: not a JSON object" >&2; return 1; }
 
-		install \
-			-m 0600 \
-			-o "$(stat -c %U "$vm_home")" \
-			-g "$(stat -c %G "$vm_home")" \
-			/dev/null \
-			"$mem_settings.new"
-		printf '%s\n' "$mem_config" >"$mem_settings.new"
-		mv -f "$mem_settings.new" "$mem_settings"
+		"${as_owner[@]}" install -m 0600 /dev/null "$mem_settings.new"
+		"${as_owner[@]}" tee "$mem_settings.new" <<<"$mem_config" >/dev/null
+		"${as_owner[@]}" mv -f "$mem_settings.new" "$mem_settings"
 	fi
 }
 

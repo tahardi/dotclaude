@@ -203,17 +203,32 @@ test_vm_adds_token_to_existing_memory_settings() {
 	local settings=$vm_home/.claude-mem/settings.json content
 	mkdir -p "$vm_home/.claude-mem"
 
-	for content in "" '{"OTHER": "kept"}' '{"OTHER": "kept", "CLAUDE_MEM_LOCAL_API_TOKEN": ""}'; do
+	for content in "" $' \n' '{"OTHER": "kept"}' '{"OTHER": "kept", "CLAUDE_MEM_LOCAL_API_TOKEN": ""}'; do
 		printf '%s' "$content" >"$settings"
 		chmod 644 "$settings"
 		MANAGED_DIR=$managed_dir VM_HOME=$vm_home "$repo/install.sh" vm >/dev/null
 
 		has_worker_token "$settings" 2>/dev/null ||
 			{ fail "${FUNCNAME[0]}" "no token added to settings '$content'"; return; }
-		[[ -z "$content" || "$(jq -r .OTHER "$settings")" == kept ]] ||
+		[[ "$content" != *OTHER* || "$(jq -r .OTHER "$settings")" == kept ]] ||
 			{ fail "${FUNCNAME[0]}" "other keys lost from settings '$content'"; return; }
 		[[ "$(stat -c %a "$settings")" == 600 ]] || { fail "${FUNCNAME[0]}" "$settings mode is not 600"; return; }
 	done
+
+	echo "PASS ${FUNCNAME[0]}"
+}
+
+test_vm_refuses_malformed_memory_settings() {
+	local managed_dir=$tmp_root/token-bad/etc/claude-code vm_home=$tmp_root/token-bad/home/dev
+	local settings=$vm_home/.claude-mem/settings.json code=0 err
+	mkdir -p "$vm_home/.claude-mem"
+	printf '{"OTHER": ' >"$settings"
+
+	err=$(MANAGED_DIR=$managed_dir VM_HOME=$vm_home "$repo/install.sh" vm 2>&1 >/dev/null) || code=$?
+
+	[[ $code -ne 0 ]] || { fail "${FUNCNAME[0]}" "install passed with no token set"; return; }
+	[[ "$err" == "reading $settings: not a JSON object" ]] || { fail "${FUNCNAME[0]}" "install printed '$err'"; return; }
+	[[ "$(cat "$settings")" == '{"OTHER": ' ]] || { fail "${FUNCNAME[0]}" "malformed settings overwritten"; return; }
 
 	echo "PASS ${FUNCNAME[0]}"
 }
@@ -240,5 +255,6 @@ test_vm_installs_managed_files
 test_vm_links_user_skills
 test_vm_writes_memory_worker_token
 test_vm_adds_token_to_existing_memory_settings
+test_vm_refuses_malformed_memory_settings
 test_unknown_target
 exit "$((failures > 0))"

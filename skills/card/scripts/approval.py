@@ -1,7 +1,9 @@
 import json
 import sys
 
-IGNORED = ("**Reviewer fix:**", "**Reviewer note:**", "**Claude:**")
+from review_notes import FIX_MARKER, MARKER
+
+IGNORED = (FIX_MARKER, MARKER, "**Claude:**")
 USAGE = "usage: approval.py LOGIN < PR_JSON"
 
 

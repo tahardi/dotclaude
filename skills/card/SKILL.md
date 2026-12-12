@@ -527,11 +527,11 @@ waiting for Apply decisions in Maple. Never apply them here.
    - Move the card's test cards to `Done` as in "Closing Test Cards".
    - Report the merge, the cleanup, the card status, the applied impacts (with any new card keys), the test cards
      moved to `Done`, and the decisions waiting as in step 5 to the user.
-5. **If there is neither,** first check for a top-level comment that plainly approves. If there is one posted after the
-   last review `approval.py` printed, or it printed `null`, tell the user a comment cannot approve, and to approve with
-   a review (Files changed, Review changes, Comment) or with Approve & merge in Maple, and stop. Otherwise run "Sync
-   with Main". If the branch was already up to date, tell the user the PR is waiting for review, and stop. Otherwise
-   report the sync and the CI result, and stop. In every report, when the count of decisions waiting is above 0, add
+5. **If there is neither,** first check for a top-level comment that plainly approves and has no later `**Claude:**`
+   comment, counted as in step 2. If there is one, tell the user a comment cannot approve, and to approve with a review
+   (Files changed, Review changes, Comment) or with Approve & merge in Maple, and stop. Otherwise run "Sync with Main".
+   If the branch was already up to date, tell the user the PR is waiting for review, and stop. Otherwise report the
+   sync and the CI result, and stop. In every report, when the count of decisions waiting is above 0, add
    "N decisions wait for Apply decisions in Maple", or "1 decision waits for Apply decisions in Maple" when it is 1.
 
 ### Applying Card Impacts

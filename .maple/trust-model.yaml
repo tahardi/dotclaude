@@ -83,8 +83,10 @@ components:
     limited_by: >-
       VM tokens that cannot approve or merge, Maple's merge pinned to the reviewed commit, card sessions on the desktop
       merging only at the commit Taylor's review was on, decisions kept only in Maple, and trust models read from the
-      base commit. Gap: applying finding decisions skips the security pass when HEAD matches the commit the last pass
-      reviewed and the worktree is clean, and it checks only the local worktree, not the PR's head on GitHub
+      base commit. Gap: until Xena runs, desktop card sessions post to GitHub as Taylor, so a misled one could write
+      the approving review itself. Gap: applying finding decisions skips the security pass when HEAD matches the commit
+      the last pass reviewed and the worktree is clean, and it checks only the local worktree, not the PR's head on
+      GitHub
   - id: skill-scripts
     what: The Python scripts the skills run for Jira, findings, trust models, review notes, lessons, and cards
     trusted_with: >-
@@ -230,7 +232,8 @@ boundaries:
       Ruleset requires a PR, squash merges, and the shellcheck, test, syntax, and secrets checks, with no bypass;
       actions pinned to SHAs, read-only token, no pull_request_target; Taylor merges from Maple pinned to the
       reviewed head commit; until Xena runs, card sessions on the desktop also merge, only at the commit Taylor's
-      review was on; VM tokens cannot merge. Gap: 0 approvals are required
+      review was on; VM tokens cannot merge. Gaps: 0 approvals are required; those desktop sessions post as Taylor, so
+      a misled one could write the approving review itself
   - id: main-to-vm
     between: [install-script, vm-settings, vm-sessions]
     crosses: >-

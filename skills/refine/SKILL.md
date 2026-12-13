@@ -43,7 +43,7 @@ the card.
 2. Work only inside that worktree. Never commit to `main`. <setup command, e.g. Run `npm ci` first.>
 3. Follow the steps in order: write the test, see it fail, then implement.
 4. `<the repo's pre-PR command>` from the worktree root must exit 0.
-5. Open the PR titled `[<KEY>] <Summary in Title Case>`, fill in the PR template, and link this card.
+5. Open the PR titled `[<KEY>] <Summary in Title Case>`; the card skill writes its body.
 
 **Details:** One dense paragraph: what changes for the user, what exists today (with the real function and file names), the design decisions and why, and what is out of scope.
 

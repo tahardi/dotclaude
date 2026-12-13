@@ -114,10 +114,10 @@ Below the summary, write each card for a less capable model working without this
 5, 8) measure the user's review effort: more for large diffs, security- or data-sensitive code, languages the user is
 new to, and on-device testing.
 
-The first epic is Project Setup. Its cards create the repo (README, .gitignore, PR template, Makefile with
-`.DEFAULT_GOAL := pre-pr`), the dev environment, CI, and the `main` ruleset. A card that runs before the repo
-exists, and any card of manual steps or decisions for the user, sets `"workflow": false`. Manual cards carry the
-`needs-taylor` label.
+The first epic is Project Setup. Its cards create the repo (README, .gitignore, a PR template holding only a
+`## Pre-Merge Checklist`, Makefile with `.DEFAULT_GOAL := pre-pr`), the dev environment, CI, and the `main` ruleset.
+A card that runs before the repo exists, and any card of manual steps or decisions for the user, sets
+`"workflow": false`. Manual cards carry the `needs-taylor` label.
 
 ## Manifest
 

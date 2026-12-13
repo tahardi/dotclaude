@@ -178,6 +178,8 @@ class TestDescribe(unittest.TestCase):
         self.assertIn("**Blocked by:** HALO-11.", workflow)
         self.assertIn("worktree add ~/Documents/code/wts/halo-halo-12-server-skeleton -b halo-12-server-skeleton", workflow)
         self.assertIn("`[HALO-12] Server Skeleton`", workflow)
+        self.assertIn("5. Open the PR titled `[HALO-12] Server Skeleton`; the card skill writes its body.\n", workflow)
+        self.assertNotIn("fill in the PR template", workflow)
         self.assertIn("Uses the repo from HALO-11.", workflow)
         self.assertIn("### Global Constraints\n\nNo comments. Keep T-S1's layout.", workflow)
         self.assertNotIn("**Workflow:**", manual)

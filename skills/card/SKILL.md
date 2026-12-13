@@ -88,12 +88,14 @@ If rules 1 and 2 conflict, stop and ask the user.
    - Body: write these parts in this order, and nothing else:
      1. `## Summary`: the card's Problem, Goal, and Done when lines, copied from the card.
      2. `## Deviations from the card`: one or two short plain-English paragraphs saying at a high level what differs
-        from the card, why, and what it means for the app, or "None". Keep this heading: Maple and the retro skill
-        read it.
+        from the card, why, and what it means for the app, or "None".
      3. `## Needs Taylor`: the Pre-merge and Post-merge subsections from step 8, or "None" when both are empty.
      4. `## Card impacts`: from "Card Impacts" below, or "None".
      5. The "Agent review" line: `Agent review: pending`. Agent Review sets it to `Agent review: N fixed, M questions`.
      6. The contents of the repo's `.github/pull_request_template.md`, as they are, when the repo has one.
+
+     Keep the Deviations, Needs Taylor, and Card impacts headings exactly as written: Maple, the retro skill, and the
+     merge steps find those sections by heading.
    - Write the whole body in plain English for a person who has not read the code. Name no code, file, function, or
      variable inside a sentence unless no plain word works. Put commands and output only in fenced blocks. Prefer a
      short summary of what happens and its effect to a bulleted list of small facts.
@@ -111,10 +113,10 @@ If rules 1 and 2 conflict, stop and ask the user.
 12. **Watch CI.**
     - Wait until `gh pr checks <number>` lists checks. They can take up to a minute to appear.
     - Run `gh pr checks <number> --watch --interval 60` in the background, and continue when it finishes.
-    - If a check fails, run `gh run view <run-id> --log-failed`, fix the root cause, run `make pre-pr`, push a new commit, run
-      "Recheck Needs Taylor", and watch again.
+    - If a check fails, run `gh run view <run-id> --log-failed`, fix the root cause, run `make pre-pr`, push a new
+      commit, run "Recheck Needs Taylor", and watch again.
     - Stop after 3 fix rounds. Then comment on the card and tell the user what is still failing.
-13. **After CI passes,** do any card steps that depend on a CI run, such as adding required status checks to the ruleset. If a step needs permissions you don't have, add it to "Needs Taylor".
+13. **After CI passes,** do any card steps that depend on a CI run, such as adding required status checks to the ruleset. If a step needs permissions you don't have, add it to "Needs Taylor" in the step 8 format, under Pre-merge unless it can only run after the merge.
 14. **Agent review.** Run "Agent Review" below. It ends with CI green and the open-fix gate exiting 0.
 15. **Security pass.** Run "Security Pass" below.
 16. **Finish.**
@@ -251,9 +253,11 @@ make other cards wrong or show missing work.
 
 Run this after every change pushed once the PR is open, so the hand-test steps still match the branch.
 
-1. Run every Needs Taylor command the sandbox allows, and compare its output with the step's Expect.
-2. For the steps you cannot run, check each path, command, flag, script, make target, test card key, and expected
-   text against the branch.
+1. Run every Pre-merge command that stays inside the card's worktree and its test cards, and compare its output with
+   the step's Expect. Never run a step that installs, provisions, merges, pulls into a main checkout, changes the VM,
+   or costs money.
+2. For every other step, Post-merge ones included, check each path, command, flag, script, make target, test card
+   key, and expected text against the branch.
 3. Rewrite every stale step in the format from step 8, and update the PR body with `gh pr edit`.
 
 ## Security Pass
@@ -406,8 +410,8 @@ to decide. Severity is advisory: the pass never blocks the card, and it posts no
    finding unfiltered and adds `"warning"`: report that warning at "Finish". If it exits 1 with
    `reading findings input:`, fix the data it names and run it again. On any other failure, tell the user what it
    printed and carry on: the pass never blocks.
-8. Run `gh pr edit` to update the deviations and the card impacts, as in Agent Review step 10. Leave that step's `Agent review:` line as Agent Review set it; these fixes are
-   not Agent Review findings.
+8. Run `gh pr edit` to update the deviations and the card impacts, as in Agent Review step 10. Leave that step's
+   `Agent review:` line as Agent Review set it; these fixes are not Agent Review findings.
 9. List what you fixed (or "none") and "N findings need you", with N the number of `ids`, in the card comment, and
    report both at "Finish". When step 7 printed `"held"`, also list "H findings held back by earlier decisions".
    Write "1 finding needs you" when N is 1, as Maple does.
@@ -550,8 +554,8 @@ waiting for Apply decisions in Maple. Never apply them here.
    - Post the post-merge steps as in "Posting Post-merge Steps".
    - Apply the PR's "Card impacts" as in "Applying Card Impacts", unless the section says "None".
    - Move the card's test cards to `Done` as in "Closing Test Cards".
-   - Report the post-merge steps first, if any, then the merge, the cleanup, the card status, the applied impacts (with any new card keys), the test cards
-     moved to `Done`, and the decisions waiting as in step 5 to the user.
+   - Report the post-merge steps first, if any, then the merge, the cleanup, the card status, the applied impacts
+     (with any new card keys), the test cards moved to `Done`, and the decisions waiting as in step 5 to the user.
 5. **If there is neither,** first check for a top-level comment that plainly approves and has no later `**Claude:**`
    comment, counted as in step 2. If there is one, tell the user a comment cannot approve, and to approve with a review
    (Files changed, Review changes, Comment) or with Approve & merge in Maple, and stop. Otherwise run "Sync with Main".
@@ -639,8 +643,8 @@ what was recorded for it, and report only those to the user. Skip the comment wh
 6. Apply the PR's "Card impacts" as in "Applying Card Impacts", unless the section says "None".
 7. Move the card's test cards to `Done` as in "Closing Test Cards".
 8. Comment on the card with each decision and what was recorded for it, new card keys included. Report to the user:
-   the post-merge steps first, if any, then that the PR was merged by Taylor, each decision and its new card key, the cleanup, the card status, the applied impacts,
-   and the test cards moved to `Done`. Never say the PR is waiting for review.
+   the post-merge steps first, if any, then that the PR was merged by Taylor, each decision and its new card key, the
+   cleanup, the card status, the applied impacts, and the test cards moved to `Done`. Never say the PR is waiting for review.
 
 ### Sync with Main
 

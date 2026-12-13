@@ -121,16 +121,19 @@ If rules 1 and 2 conflict, stop and ask the user.
 14. **Agent review.** Run "Agent Review" below. It ends with CI green and the open-fix gate exiting 0.
 15. **Security pass.** Run "Security Pass" below.
 16. **Finish.**
-    - Ask the open questions first. They are the `**Reviewer note:**` threads that are not resolved, and the questions
-      in Agent Review's general comment with no `**Claude:**` reply. With none, skip to the In Review move. Otherwise
+    - Ask the open questions first. They are the `**Reviewer note:**` threads that are not resolved, the questions
+      in Agent Review's general comment with no `**Claude:**` reply, and any `question` finding Agent Review could not
+      post. With none, skip to the In Review move. Otherwise
       ask Taylor all of them in one terminal message, numbered. Write each in one or two plain-English sentences
       saying what is undecided, the choices, and what each would mean for the app. Name code by what it does, not by
       file and line. Then stop and wait, before the In Review move, so Maple shows that the session needs Taylor.
     - When Taylor answers, make any change an answer calls for, test-first as in step 6. Run `make pre-pr`,
-      `git push origin HEAD`, "Recheck Needs Taylor", and watch CI as in step 12. Update the PR body's deviations and
-      card impacts if an answer changed them. Reply in each question's thread with
+      `git push origin HEAD`, "Recheck Needs Taylor", and watch CI as in step 12. Update the PR body: set
+      `Agent review: N fixed, M questions answered`, and update the deviations and card impacts if an answer changed
+      them. Reply in each question's thread with
       `**Claude:** Taylor: <the answer in a sentence>. <what changed and the short sha, or "No change.">`, and resolve
-      the thread. Answer the general-comment questions in one top-level comment in the same form.
+      the thread. Answer the general-comment questions in one top-level comment in the same form. Record the answers to
+      questions that were never posted in the card comment below, since they have no thread.
     - Run `jira.py transition KEY "In Review"`.
     - Comment on the card with the CI result, deviations, the Needs Taylor list, card impacts, the number of findings
       Agent Review fixed, the number of questions Taylor answered, and the security fixes and "N findings need you"
@@ -201,7 +204,7 @@ part, and merging the PR turns security on for the repo.
 ## Agent Review
 
 Run this at step 14, after CI is green. A fresh reviewer reads the PR and posts its findings, and this session fixes
-them, so the PR reaches Taylor with only real questions left open.
+them, so only real questions are left, and step 16 asks Taylor those before the PR goes to review.
 
 1. Get the base with `git -C <worktree> merge-base origin/main HEAD`, and the card's `Created` date from
    `jira.py get KEY`. Save `git -C <worktree> rev-parse HEAD` as the start of the fix range. This is round 1.

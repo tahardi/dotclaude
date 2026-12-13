@@ -47,7 +47,12 @@ If rules 1 and 2 conflict, stop and ask the user.
    Otherwise run `jira.py strike-blockers KEY` to strike through the finished blockers in the card's description.
 3. **Start.** Run `jira.py assign KEY` (assigns the card to the user unless already assigned to them), then
    `jira.py transition KEY "In Progress"`.
-4. **Create the worktree** with the commands in the card's Workflow section, adding `--no-track` to any `git worktree add -b`. Work only inside it. Never commit to `main`.
+4. **Create the worktree.** Maple creates the worktree the card's Workflow section names before it starts the session.
+   If that path already exists, skip the Workflow's `git worktree add` command. Otherwise run the Workflow's commands,
+   adding `--no-track` to any `git worktree add -b`. If the sandbox refuses with `Read-only file system`, stop and give
+   the user the command to run. Then enter the worktree with the EnterWorktree tool and its `path`, so the sandbox lets
+   git commit there. If EnterWorktree refuses a worktree of another repo, work there with `git -C <worktree>` instead.
+   Work only inside it. Never commit to `main`.
 5. **Check tools.** Run `go version` and `node --version`.
    - If `node` is not found, load nvm in the same command: `. ~/.nvm/nvm.sh && nvm use default >/dev/null && <command>`. Do this for every `node`, `npm`, `npx`, and `make pre-pr` command.
    - If a tool the card needs is missing or older than the card requires, stop and ask.
@@ -456,7 +461,7 @@ commit. The card's findings file is `<KEY>.json` in `$MAPLE_FINDINGS_DIR` (defau
 Run this when `/card KEY` is run on a card that is `In Review`, and once at the end of step 16. First get `<number>`
 with "Finding a card's PR". If its `state` is `MERGED`, run "Finishing a Merged Card" and stop. If it is `CLOSED`, tell
 the user the PR was closed without merging, and stop. Then work in the card's existing worktree. If it is gone,
-recreate it from the PR branch with `git worktree add <path> <branch>`. Run
+recreate it from the PR branch with `git worktree add <path> <branch>`. Enter it as in Workflow step 4. Run
 `python3 ~/.claude/skills/card/scripts/findings.py read KEY` and count the findings it prints. These are decisions
 waiting for Apply decisions in Maple. Never apply them here.
 

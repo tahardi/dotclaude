@@ -550,6 +550,7 @@ waiting for Apply decisions in Maple. Never apply them here.
      commit: report the sync, the CI result, and that the PR needs a new approving review, and stop.
    - Every check in `gh pr checks <number>` must pass, and `mergeable` must be `MERGEABLE`. If not, tell the user what
      blocks the merge, and stop.
+   - Run `git status --porcelain` in the worktree. If it prints anything, list the files to the user and stop.
    - The merge runs outside the sandbox, because `gh` needs Taylor's GitHub login, which the sandbox hides. Run it as
      its own Bash call from the main repo root, in exactly the form written here: no `cd ... &&`, no `;` or `&&`
      chaining. The sandbox exclusion matches only that exact form.
@@ -569,8 +570,8 @@ waiting for Apply decisions in Maple. Never apply them here.
    - Apply the PR's "Card impacts" as in "Applying Card Impacts", unless the section says "None".
    - Move the card's test cards to `Done` as in "Closing Test Cards".
    - Report the post-merge steps first, if any, then the merge, that Maple cleans up the worktree and local branch, the
-     card status, the applied impacts
-     (with any new card keys), the test cards moved to `Done`, and the decisions waiting as in step 5 to the user.
+     card status, the applied impacts (with any new card keys), the test cards moved to `Done`, and the decisions
+     waiting as in step 5 to the user.
 5. **If there is neither,** first check for a top-level comment that plainly approves and has no later `**Claude:**`
    comment, counted as in step 2. If there is one, tell the user a comment cannot approve, and to approve with a review
    (Files changed, Review changes, Comment) or with Approve & merge in Maple, and stop. Otherwise run "Sync with Main".
@@ -646,9 +647,8 @@ what was recorded for it, and report only those to the user. Skip the comment wh
    Never post to the PR, and do not run `trust_model.py apply`, "Security Pass", or "Agent Review".
 3. Maple removes the card's worktree and local branch once the card is Done and its PR is merged or closed, while the
    card's tab is open in Maple. It leaves a worktree that has uncommitted changes, local commits not in the PR, or no
-   branch checked out. If
-   `git ls-remote --heads origin <branch>` prints anything, run `git push origin --delete <branch>`, then confirm it
-   prints nothing.
+   branch checked out. If `git ls-remote --heads origin <branch>` prints anything, run
+   `git push origin --delete <branch>`, then confirm it prints nothing.
 4. Run `jira.py transition KEY "Done"`, then `jira.py comment KEY "Merged: <PR url>"`.
 5. Post the post-merge steps as in "Posting Post-merge Steps".
 6. Apply the PR's "Card impacts" as in "Applying Card Impacts", unless the section says "None".

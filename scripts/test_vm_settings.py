@@ -741,5 +741,6 @@ class TestVmSettings(unittest.TestCase):
         # then
         self.assertEqual(cleanup, [], "card skill still removes worktrees")
 
+
 if __name__ == "__main__":
     unittest.main()

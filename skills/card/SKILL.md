@@ -86,17 +86,17 @@ If rules 1 and 2 conflict, stop and ask the user.
 10. **Open the PR** with `gh pr create`:
    - Title: `[KEY] <card summary>`.
    - Body: write these parts in this order, and nothing else:
-     1. `## Summary`: the card's Problem, Goal, and Done when lines, copied from the card.
+     1. `## Problem`, `## Goal`, and `## Done when`: each heading followed by that line's text from the card as a
+        plain paragraph, with no bullet and no bold label.
      2. `## Deviations from the card`: one or two short plain-English paragraphs saying at a high level what differs
         from the card, why, and what it means for the app, or "None".
-     3. `## Needs Taylor`: the Pre-merge and Post-merge subsections from step 8, or "None" when both are empty.
-     4. `## Card impacts`: from "Card Impacts" below, or "None".
-     5. The "Agent review" line: `Agent review: pending`. Agent Review sets it to `Agent review: N fixed, M questions`.
-     6. The contents of the repo's `.github/pull_request_template.md`, as they are, when the repo has one.
+     3. The contents of the repo's `.github/pull_request_template.md`, as they are, when the repo has one.
+     4. `## Needs Taylor`: the Pre-merge and Post-merge subsections from step 8, or "None" when both are empty.
+     5. `## Card impacts`: from "Card Impacts" below, or "None".
+     6. The "Agent review" line: `Agent review: pending`. Agent Review sets it to `Agent review: N fixed, M questions`.
 
      Keep the Deviations, Needs Taylor, Pre-merge, Post-merge, and Card impacts headings exactly as written: Maple,
-     the retro skill, and the
-     merge steps find those sections by heading.
+     the retro skill, and the merge steps find those sections by heading.
    - Write the whole body in plain English for a person who has not read the code. Name no code, file, function, or
      variable inside a sentence unless no plain word works. Put commands and output only in fenced blocks. Prefer a
      short summary of what happens and its effect to a bulleted list of small facts.
@@ -569,9 +569,11 @@ waiting for Apply decisions in Maple. Never apply them here.
 Read the "Card impacts" section from the merged PR body (`gh pr view <number> --json body`). It is final: the user
 reviewed it with the code.
 
-1. **Changes to existing cards:** for each one, run
-   `jira.py comment <OTHER> "Card impact from KEY (<PR url>): <the change>"`. The comment must start with
-   `Card impact from`; `jira.py get` prints those comments as Amendments. Never edit another card's description.
+1. **Changes to existing cards:** for each one, use the Write tool to save
+   `Card impact from KEY (<PR url>): <the change>` to a new scratchpad file, never a heredoc, then run
+   `jira.py comment <OTHER> "$(cat <file>)"`. The impact text came from the PR body, so it never goes on the command
+   line itself. The comment must start with `Card impact from`; `jira.py get` prints those comments as Amendments.
+   Never edit another card's description.
 2. **New cards:** for each one, use the Write tool to save its summary and its description to two new scratchpad
    files, never a heredoc, and pipe the description to `jira.py create <PROJECT> "$(cat <summary file>)" --epic <epic>
    --labels <labels> --points <n> --blocked-by <keys> --blocks <keys>`. The summary may come from finding text, so it

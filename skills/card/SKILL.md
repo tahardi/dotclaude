@@ -42,7 +42,7 @@ If rules 1 and 2 conflict, stop and ask the user.
    (an earlier run stopped before Finish), run Review Round steps 1 to 3 to handle new comments, but do not stop at the
    end of step 3. Then every check in `gh pr checks <number>` must pass; if not, fix CI as in step 12 first. If the PR
    body still says `Agent review: pending`, run steps 13 and 14 first; otherwise ask the open questions as in step 14.
-   Then run "Security Pass", unless step 3 just ran it, and continue from "Finish".
+   Then run "Security Pass", unless step 3 just ran it and nothing was pushed since, and continue from "Finish".
 2. **Check blockers.** If any "Blocked by" card is not `Done` and `force` was not given, stop. Tell the user which blockers are open, and change nothing.
    Otherwise run `jira.py strike-blockers KEY` to strike through the finished blockers in the card's description.
 3. **Start.** Run `jira.py assign KEY` (assigns the card to the user unless already assigned to them), then

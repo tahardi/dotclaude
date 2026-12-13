@@ -737,6 +737,7 @@ class TestVmSettings(unittest.TestCase):
         self.assertTrue(merges)
         for merge in merges:
             self.assertTrue(merge.startswith("`gh pr merge --repo "), f"letting {merge} run local git")
+            self.assertIn(" --match-head-commit <commit>", merge, f"leaving {merge} unpinned")
 
 
 if __name__ == "__main__":

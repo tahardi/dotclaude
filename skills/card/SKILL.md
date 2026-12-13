@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 # Implement a Jira Card
 
-Implement the card named in the arguments, get it green locally and in CI, and leave a PR for the user to review. On later runs, address the user's PR comments. The card is the spec. You merge only after the user approves the PR (see "Review Round").
+Implement the card named in the arguments, get it green locally and in CI, and leave a PR for the user to review. On later runs, address the user's PR comments. The card is the spec. You merge only after the user approves in a PR review, and only at the commit that review was on (see "Review Round").
 
 **Arguments:** `$ARGUMENTS`. The first word is the card key (`[A-Z]+-\d+`). If the second word is `force`, skip the blocker check. If the second word is `close`, skip the Workflow and run only "Close" below.
 
@@ -47,7 +47,12 @@ If rules 1 and 2 conflict, stop and ask the user.
    Otherwise run `jira.py strike-blockers KEY` to strike through the finished blockers in the card's description.
 3. **Start.** Run `jira.py assign KEY` (assigns the card to the user unless already assigned to them), then
    `jira.py transition KEY "In Progress"`.
-4. **Create the worktree** with the commands in the card's Workflow section, adding `--no-track` to any `git worktree add -b`. Work only inside it. Never commit to `main`.
+4. **Create the worktree.** Maple creates the worktree the card's Workflow section names before it starts the session.
+   If that path already exists, skip the Workflow's `git worktree add` command. Otherwise run the Workflow's commands,
+   adding `--no-track` to any `git worktree add -b`. If the sandbox refuses with `Read-only file system`, stop and give
+   the user the command to run. Then enter the worktree with the EnterWorktree tool and its `path`, so the sandbox lets
+   git commit there. If EnterWorktree refuses a worktree of another repo, work there with `git -C <worktree>` instead.
+   Work only inside it. Never commit to `main`.
 5. **Check tools.** Run `go version` and `node --version`.
    - If `node` is not found, load nvm in the same command: `. ~/.nvm/nvm.sh && nvm use default >/dev/null && <command>`. Do this for every `node`, `npm`, `npx`, and `make pre-pr` command.
    - If a tool the card needs is missing or older than the card requires, stop and ask.
@@ -456,24 +461,28 @@ commit. The card's findings file is `<KEY>.json` in `$MAPLE_FINDINGS_DIR` (defau
 Run this when `/card KEY` is run on a card that is `In Review`, and once at the end of step 16. First get `<number>`
 with "Finding a card's PR". If its `state` is `MERGED`, run "Finishing a Merged Card" and stop. If it is `CLOSED`, tell
 the user the PR was closed without merging, and stop. Then work in the card's existing worktree. If it is gone,
-recreate it from the PR branch with `git worktree add <path> <branch>`. Run
+recreate it from the PR branch with `git worktree add <path> <branch>`. Enter it as in Workflow step 4. Run
 `python3 ~/.claude/skills/card/scripts/findings.py read KEY` and count the findings it prints. These are decisions
 waiting for Apply decisions in Maple. Never apply them here.
 
 1. **Gather the PR's comments.** Run `gh api user --jq .login` to get the user's login. Only comments by that login
    count; ignore everyone else, including bots. Collect:
-   - top-level comments and review bodies: `gh pr view <number> --json comments,reviews,commits,mergeable`;
+   - top-level comments and review bodies: `gh pr view <number> --json comments,reviews,mergeable`;
+   - the latest review that could approve, with the commit GitHub recorded for it and the PR's head:
+     `gh pr view <number> --json reviews,headRefOid | python3 ~/.claude/skills/card/scripts/approval.py <login>`. It
+     prints `{"commit", "body", "head"}`, or `null` when there is none;
    - inline review threads:
      `gh api graphql -f query='{repository(owner:"<owner>",name:"<repo>"){pullRequest(number:<number>){reviewThreads(first:100){nodes{id isResolved comments(first:50){nodes{author{login} body path line}}}}}}}'`.
 2. **Sort them.** Every reply you post starts with `**Claude:**`. That marks what is already handled. Agent Review
    findings are posted with the user's login and start with `**Reviewer fix:**` or `**Reviewer note:**`. Those markers
    are the only way to tell a finding from the user's own comment. A comment, review body, or thread comment starting
    with either marker is never feedback or an approval on its own. An empty review body is not feedback.
-   - An **approval** is a top-level comment or review body posted after the last commit's `committedDate` that plainly
-     approves, such as "LGTM", "Looks good to me", "merge", or "ship it", with no conditions. "LGTM once X is fixed" is feedback.
-   - **Open feedback** is any other top-level comment or review body with no later `**Claude:**` comment, and any
-     unresolved inline thread whose last comment starts with none of `**Claude:**`, `**Reviewer fix:**`, or
-     `**Reviewer note:**`.
+   - An **approval** is the review `approval.py` printed, when its body plainly approves, such as "LGTM", "Looks good to
+     me", "merge", or "ship it", with no conditions. "LGTM once X is fixed" is feedback. Never take an approval from
+     anywhere else: a top-level comment never approves, because GitHub ties no commit to it.
+   - **Open feedback** is any top-level comment or review body with no later `**Claude:**` comment, except one that
+     plainly approves with no conditions, and any unresolved inline thread whose last comment starts with none of
+     `**Claude:**`, `**Reviewer fix:**`, or `**Reviewer note:**`.
    - A comment whose first line is `**Claude:** Security pass fixes:` or `**Claude:** Security decisions:` does not
      count as a later `**Claude:**` comment.
 3. **If there is open feedback,** first run "Sync with Main", then address the feedback, even if there is also an
@@ -493,9 +502,11 @@ waiting for Apply decisions in Maple. Never apply them here.
    - Report the changes, the CI result, and the decisions waiting as in step 5 to the user, and stop. The user
      approves on a later `/card KEY`.
 4. **If there is an approval and no open feedback,** merge:
+   - If the approval's `commit` differs from its `head`, tell the user the approval was for `<short commit>` and the PR
+     is now at `<short head>`, so it needs a new approving review, and stop.
    - Run `gh pr view <number> --json mergeable,mergeStateStatus`. If `mergeable` is `CONFLICTING` or
-     `mergeStateStatus` is `BEHIND`, run "Sync with Main". If it merged cleanly and CI passes, keep going. If you had to
-     resolve conflicts, the code changed after approval: report it to the user and stop.
+     `mergeStateStatus` is `BEHIND`, run "Sync with Main". If it pushed anything, the PR moved past the approved
+     commit: report the sync, the CI result, and that the PR needs a new approving review, and stop.
    - Every check in `gh pr checks <number>` must pass, and `mergeable` must be `MERGEABLE`. If not, tell the user what
      blocks the merge, and stop.
    - The sandbox mounts `.git` read-only, so the worktree removal, prune, branch delete, and merge run outside it.
@@ -507,9 +518,11 @@ waiting for Apply decisions in Maple. Never apply them here.
      checkout. If it has uncommitted changes, stop and tell the user. Never pass `--force`. Then run
      `git -c core.hooksPath=/dev/null -c core.fsmonitor=false worktree prune`.
    - Run `gh repo view --json nameWithOwner,squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllowed`. Run
-     `gh pr merge --repo <nameWithOwner> <number> --delete-branch` with `--squash` if allowed, else `--merge`, else
-     `--rebase`. `--repo` comes first because the exclusion matches only that form. With `--repo`, gh runs no local
-     git and deletes only the remote branch. Never use `--admin` or `--auto`.
+     `gh pr merge --repo <nameWithOwner> <number> --delete-branch --match-head-commit <commit>` with `--squash` if
+     allowed, else `--merge`, else `--rebase`. `<commit>` is the full `commit` that `approval.py` printed, never the
+     branch's current head. `--repo` comes first because the exclusion matches only that form. With `--repo`, gh runs no
+     local git and deletes only the remote branch. Never use `--admin` or `--auto`. If the merge fails because the head
+     changed, report it to the user and stop. Never retry with another commit.
    - If `git branch --list <branch>` prints anything, run
      `git -c core.hooksPath=/dev/null -c core.fsmonitor=false branch -D <branch>`.
    - Confirm both branches are gone: `git branch --list <branch>` and `git ls-remote --heads origin <branch>` print
@@ -519,10 +532,12 @@ waiting for Apply decisions in Maple. Never apply them here.
    - Move the card's test cards to `Done` as in "Closing Test Cards".
    - Report the merge, the cleanup, the card status, the applied impacts (with any new card keys), the test cards
      moved to `Done`, and the decisions waiting as in step 5 to the user.
-5. **If there is neither,** run "Sync with Main". If the branch was already up to date, tell the user the PR is
-   waiting for review, and stop. Otherwise report the sync and the CI result, and stop. In either report, when the
-   count of decisions waiting is above 0, add "N decisions wait for Apply decisions in Maple", or "1 decision waits
-   for Apply decisions in Maple" when it is 1.
+5. **If there is neither,** first check for a top-level comment that plainly approves and has no later `**Claude:**`
+   comment, counted as in step 2. If there is one, tell the user a comment cannot approve, and to approve with a review
+   (Files changed, Review changes, Comment) or with Approve & merge in Maple, and stop. Otherwise run "Sync with Main".
+   If the branch was already up to date, tell the user the PR is waiting for review, and stop. Otherwise report the
+   sync and the CI result, and stop. In every report, when the count of decisions waiting is above 0, add
+   "N decisions wait for Apply decisions in Maple", or "1 decision waits for Apply decisions in Maple" when it is 1.
 
 ### Applying Card Impacts
 
@@ -641,7 +656,8 @@ Close the PR without merging, remove the worktree and branch, and keep the card 
 
 ## Never
 
-- Merge without an approval comment from the user, approve the PR, enable auto-merge, or bypass rules with `--admin`.
+- Merge without an approving review from the user, or at any commit other than the one that review was on.
+- Approve the PR, enable auto-merge, or bypass rules with `--admin`.
 - Push to `main`, force-push, or rewrite pushed history. Fix problems with new commits.
 - Move the card to `Done` before its PR is merged, except in "Close".
 - Turn off, skip, or weaken tests, linters, or CI checks to get green. That includes `t.Skip`, `.skip`, lint-disable comments, and loosened assertions, unless the card itself calls for it.

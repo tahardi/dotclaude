@@ -94,7 +94,8 @@ If rules 1 and 2 conflict, stop and ask the user.
      5. The "Agent review" line: `Agent review: pending`. Agent Review sets it to `Agent review: N fixed, M questions`.
      6. The contents of the repo's `.github/pull_request_template.md`, as they are, when the repo has one.
 
-     Keep the Deviations, Needs Taylor, and Card impacts headings exactly as written: Maple, the retro skill, and the
+     Keep the Deviations, Needs Taylor, Pre-merge, Post-merge, and Card impacts headings exactly as written: Maple,
+     the retro skill, and the
      merge steps find those sections by heading.
    - Write the whole body in plain English for a person who has not read the code. Name no code, file, function, or
      variable inside a sentence unless no plain word works. Put commands and output only in fenced blocks. Prefer a
@@ -644,7 +645,8 @@ what was recorded for it, and report only those to the user. Skip the comment wh
 7. Move the card's test cards to `Done` as in "Closing Test Cards".
 8. Comment on the card with each decision and what was recorded for it, new card keys included. Report to the user:
    the post-merge steps first, if any, then that the PR was merged by Taylor, each decision and its new card key, the
-   cleanup, the card status, the applied impacts, and the test cards moved to `Done`. Never say the PR is waiting for review.
+   cleanup, the card status, the applied impacts, and the test cards moved to `Done`. Never say the PR is waiting for
+   review.
 
 ### Sync with Main
 

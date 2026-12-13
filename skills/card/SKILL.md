@@ -41,8 +41,8 @@ If rules 1 and 2 conflict, stop and ask the user.
    `Done` and its PR is merged, run "Finishing a Merged Card" and stop. If the card is `In Progress` and has an open PR
    (an earlier run stopped before Finish), run Review Round steps 1 to 3 to handle new comments, but do not stop at the
    end of step 3. Then every check in `gh pr checks <number>` must pass; if not, fix CI as in step 12 first. If the PR
-   body still says `Agent review: pending`, run steps 13 and 14 first. Then run "Security Pass", unless step 3 just ran
-   it, and continue from "Finish".
+   body still says `Agent review: pending`, run steps 13 and 14 first; otherwise ask the open questions as in step 14.
+   Then run "Security Pass", unless step 3 just ran it, and continue from "Finish".
 2. **Check blockers.** If any "Blocked by" card is not `Done` and `force` was not given, stop. Tell the user which blockers are open, and change nothing.
    Otherwise run `jira.py strike-blockers KEY` to strike through the finished blockers in the card's description.
 3. **Start.** Run `jira.py assign KEY` (assigns the card to the user unless already assigned to them), then
@@ -118,24 +118,24 @@ If rules 1 and 2 conflict, stop and ask the user.
       commit, run "Recheck Needs Taylor", and watch again.
     - Stop after 3 fix rounds. Then comment on the card and tell the user what is still failing.
 13. **After CI passes,** do any card steps that depend on a CI run, such as adding required status checks to the ruleset. If a step needs permissions you don't have, add it to "Needs Taylor" in the step 8 format, under Pre-merge unless it can only run after the merge.
-14. **Agent review.** Run "Agent Review" below. It ends with CI green and the open-fix gate exiting 0.
-15. **Security pass.** Run "Security Pass" below.
-16. **Finish.**
-    - Ask the open questions first. They are the `**Reviewer note:**` threads that are not resolved, the questions
-      in Agent Review's general comment with no `**Claude:**` reply, and any `question` finding Agent Review could not
-      post. Count a thread or comment only when its first comment is by the login from `gh api user --jq .login`, as
-      in Review Round step 2. With none, skip to the In Review move. Otherwise ask Taylor all of them in one terminal
-      message, numbered. Write each in one or two plain-English sentences
-      saying what is undecided, the choices, and what each would mean for the app. Name code by what it does, not by
-      file and line. Then stop and wait, before the In Review move, so Maple shows that the session needs Taylor.
+14. **Agent review.** Run "Agent Review" below. It ends with CI green and the open-fix gate exiting 0. Then ask the
+    open questions, before the Security Pass, so it reviews any change an answer calls for:
+    - The open questions are the `**Reviewer note:**` threads that are not resolved, the questions in Agent Review's
+      general comment with no `**Claude:**` reply, and any `question` finding Agent Review could not post. Count a
+      thread or comment only when its first comment is by the login from `gh api user --jq .login`, as in Review
+      Round step 1. With none, go on to step 15. Otherwise ask Taylor all of them in one terminal message, numbered.
+      Write each in one or two plain-English sentences saying what is undecided, the choices, and what each would
+      mean for the app. Name code by what it does, not by file and line. Then stop and wait, so Maple shows that the
+      session needs Taylor.
     - When Taylor answers, make any change an answer calls for, test-first as in step 6. Run `make pre-pr`,
       `git push origin HEAD`, "Recheck Needs Taylor", and watch CI as in step 12. Update the PR body: set
       `Agent review: N fixed, M questions answered`, and update the deviations and card impacts if an answer changed
       them. Reply in each question's thread with
       `**Claude:** Taylor: <the answer in a sentence>. <what changed and the short sha, or "No change.">`, and resolve
       the thread. Answer the general-comment questions in one top-level comment in the same form. Record the answers to
-      questions that were never posted in the card comment below, since they have no thread. If anything was pushed,
-      run "Security Pass" again before the In Review move.
+      questions that were never posted in the step 16 card comment, since they have no thread.
+15. **Security pass.** Run "Security Pass" below.
+16. **Finish.**
     - Run `jira.py transition KEY "In Review"`.
     - Comment on the card with the CI result, deviations, the Needs Taylor list, card impacts, the number of findings
       Agent Review fixed, the number of questions Taylor answered, the answers to any questions that were never
@@ -207,7 +207,7 @@ part, and merging the PR turns security on for the repo.
 ## Agent Review
 
 Run this at step 14, after CI is green. A fresh reviewer reads the PR and posts its findings, and this session fixes
-them, so only real questions are left, and step 16 asks Taylor those before the PR goes to review.
+them, so only real questions are left, and step 14 asks Taylor those before the PR goes to review.
 
 1. Get the base with `git -C <worktree> merge-base origin/main HEAD`, and the card's `Created` date from
    `jira.py get KEY`. Save `git -C <worktree> rev-parse HEAD` as the start of the fix range. This is round 1.
@@ -226,13 +226,13 @@ them, so only real questions are left, and step 16 asks Taylor those before the 
    3. A failed post never stops the card. If the `gh api` call fails, run the `comment` command with `/dev/null` in
       place of the diff, so every finding goes in the PR comment with its file and line. If `gh pr comment` fails, try
       it once more. If it still fails, put the unposted fixes in the step 16 report, and keep the unposted questions
-      for the questions in step 16.
+      for the questions in step 14.
 5. Act on each finding:
    - `fix`: fix it, test-first as in step 6. A fix that departs from the card is a deviation.
    - `fix` starting with `New card:` or `Card impact:`: add it to the PR's "Card impacts" section as in "Card Impacts".
    - A finding that shows the card's goal no longer holds: stop and ask.
    - A finding you judge wrong: change nothing, and reply with `**Claude:** not changed: <reason>`.
-   - `question`: keep it for the questions in step 16.
+   - `question`: keep it for the questions in step 14.
 6. Run `make pre-pr`. It must exit 0. Commit with plain-English messages, `git push origin HEAD`, run "Recheck Needs
    Taylor", and watch CI as in step 12.
 7. Reply to each handled finding:

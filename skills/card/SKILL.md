@@ -550,29 +550,26 @@ waiting for Apply decisions in Maple. Never apply them here.
      commit: report the sync, the CI result, and that the PR needs a new approving review, and stop.
    - Every check in `gh pr checks <number>` must pass, and `mergeable` must be `MERGEABLE`. If not, tell the user what
      blocks the merge, and stop.
-   - The sandbox mounts `.git` read-only, so the worktree removal, prune, branch delete, and merge run outside it.
-     Run each as its own Bash call from the main repo root, in exactly the form written here: no `cd ... &&`, no `;`
-     or `&&` chaining, no `-C`. The sandbox exclusion matches only that exact form. Its `-c` options turn off git's
-     hooks and file watcher, so hooks or a file watcher planted by a sandboxed command do not run there.
-   - Remove the worktree: run
-     `git -c core.hooksPath=/dev/null -c core.fsmonitor=false worktree remove <worktree path>` from the main repo
-     checkout. If it has uncommitted changes, stop and tell the user. Never pass `--force`. Then run
-     `git -c core.hooksPath=/dev/null -c core.fsmonitor=false worktree prune`.
+   - The merge runs outside the sandbox, because `gh` needs Taylor's GitHub login, which the sandbox hides. Run it as
+     its own Bash call from the main repo root, in exactly the form written here: no `cd ... &&`, no `;` or `&&`
+     chaining. The sandbox exclusion matches only that exact form.
    - Run `gh repo view --json nameWithOwner,squashMergeAllowed,mergeCommitAllowed,rebaseMergeAllowed`. Run
      `gh pr merge --repo <nameWithOwner> <number> --delete-branch --match-head-commit <commit>` with `--squash` if
      allowed, else `--merge`, else `--rebase`. `<commit>` is the full `commit` that `approval.py` printed, never the
      branch's current head. `--repo` comes first because the exclusion matches only that form. With `--repo`, gh runs no
      local git and deletes only the remote branch. Never use `--admin` or `--auto`. If the merge fails because the head
      changed, report it to the user and stop. Never retry with another commit.
-   - If `git branch --list <branch>` prints anything, run
-     `git -c core.hooksPath=/dev/null -c core.fsmonitor=false branch -D <branch>`.
-   - Confirm both branches are gone: `git branch --list <branch>` and `git ls-remote --heads origin <branch>` print
-     nothing. Delete a leftover remote branch with `git push origin --delete <branch>`.
+   - Maple removes the card's worktree and local branch once the card is Done and its PR is merged or closed, while the
+     card's tab is open in Maple. It leaves a worktree that has uncommitted changes, local commits not in the PR, or no
+     branch checked out.
+   - Confirm the remote branch is gone: `git ls-remote --heads origin <branch>` prints nothing. Delete a leftover with
+     `git push origin --delete <branch>`.
    - Run `jira.py transition KEY "Done"`, then `jira.py comment KEY "Merged: <PR url>"`.
    - Post the post-merge steps as in "Posting Post-merge Steps".
    - Apply the PR's "Card impacts" as in "Applying Card Impacts", unless the section says "None".
    - Move the card's test cards to `Done` as in "Closing Test Cards".
-   - Report the post-merge steps first, if any, then the merge, the cleanup, the card status, the applied impacts
+   - Report the post-merge steps first, if any, then the merge, that Maple cleans up the worktree and local branch, the
+     card status, the applied impacts
      (with any new card keys), the test cards moved to `Done`, and the decisions waiting as in step 5 to the user.
 5. **If there is neither,** first check for a top-level comment that plainly approves and has no later `**Claude:**`
    comment, counted as in step 2. If there is one, tell the user a comment cannot approve, and to approve with a review
@@ -647,25 +644,19 @@ what was recorded for it, and report only those to the user. Skip the comment wh
      Taylor chose Fix now but the PR merged first.
 
    Never post to the PR, and do not run `trust_model.py apply`, "Security Pass", or "Agent Review".
-3. Remove the worktree and the local and remote branch. Run each command as its own bare Bash call from the main repo
-   root, as in "Review Round" step 4, and never pass `--force`. If the worktree has uncommitted changes, stop and tell
-   the user.
-   - If the worktree path exists,
-     `git -c core.hooksPath=/dev/null -c core.fsmonitor=false worktree remove <worktree path>`. Then
-     `git -c core.hooksPath=/dev/null -c core.fsmonitor=false worktree prune`.
-   - If `git branch --list <branch>` prints anything,
-     `git -c core.hooksPath=/dev/null -c core.fsmonitor=false branch -D <branch>`.
-   - If `git ls-remote --heads origin <branch>` prints anything, `git push origin --delete <branch>`.
-
-   Confirm both branches are gone with `git branch --list <branch>` and `git ls-remote --heads origin <branch>`.
+3. Maple removes the card's worktree and local branch once the card is Done and its PR is merged or closed, while the
+   card's tab is open in Maple. It leaves a worktree that has uncommitted changes, local commits not in the PR, or no
+   branch checked out. If
+   `git ls-remote --heads origin <branch>` prints anything, run `git push origin --delete <branch>`, then confirm it
+   prints nothing.
 4. Run `jira.py transition KEY "Done"`, then `jira.py comment KEY "Merged: <PR url>"`.
 5. Post the post-merge steps as in "Posting Post-merge Steps".
 6. Apply the PR's "Card impacts" as in "Applying Card Impacts", unless the section says "None".
 7. Move the card's test cards to `Done` as in "Closing Test Cards".
 8. Comment on the card with each decision and what was recorded for it, new card keys included. Report to the user:
-   the post-merge steps first, if any, then that the PR was merged by Taylor, each decision and its new card key, the
-   cleanup, the card status, the applied impacts, and the test cards moved to `Done`. Never say the PR is waiting for
-   review.
+   the post-merge steps first, if any, then that the PR was merged by Taylor, each decision and its new card key, that
+   Maple cleans up the worktree and local branch, the card status, the applied impacts, and the test cards moved to
+   `Done`. Never say the PR is waiting for review.
 
 ### Sync with Main
 
@@ -684,30 +675,28 @@ what was recorded for it, and report only those to the user. Skip the comment wh
 ## Close
 
 Run this when `/card KEY close` is run. Taylor no longer wants the card's feature and has already confirmed in Maple.
-Close the PR without merging, remove the worktree and branch, and keep the card as `Done` with the `wont-do` label.
+Close the PR without merging, delete the remote branch, and keep the card as `Done` with the `wont-do` label. Maple
+removes the card's worktree and local branch once the card is Done and its PR is merged or closed, while the card's
+tab is open in Maple. It leaves a worktree that has uncommitted changes, local commits not in the PR, or no branch
+checked out.
 
-1. Run `jira.py get KEY`. In the card's worktree, get the branch with `git branch --show-current` and the main checkout
-   from the first line of `git worktree list`.
+1. Run `jira.py get KEY`. In the card's worktree, get the branch with `git branch --show-current`.
 2. Find the PR with "Finding a card's PR". If its state is `MERGED`, tell the user the feature is already merged and
    stop.
-3. Run `git status --porcelain` in the worktree. If it prints anything, list the files, ask the user whether to discard
-   them, and stop until they answer.
-4. Run the worktree removal, prune, branch delete, and `gh pr close` each as its own Bash call from the main repo
-   root, in exactly the form written here, as in "Review Round" step 4: no `cd ... &&`, no `;` or `&&` chaining, no
-   `-C`.
-5. Remove the worktree: `git -c core.hooksPath=/dev/null -c core.fsmonitor=false worktree remove <worktree path>`,
-   then `git -c core.hooksPath=/dev/null -c core.fsmonitor=false worktree prune`. Pass `--force` only if the user said
-   to discard changes in step 3.
-6. If the PR is `OPEN`, run `gh pr close <number> --comment "Closed without merging: no longer wanted."`.
-7. Delete the branch: `git -c core.hooksPath=/dev/null -c core.fsmonitor=false branch -D <branch>`. If
-   `git ls-remote --heads origin <branch>` prints anything, run
-   `git push origin --delete <branch>`. Confirm both branches are gone.
-8. Run `jira.py transition KEY "Done"` and `jira.py update KEY --add-labels wont-do`. Then run
+3. Check the worktree for the reasons Maple leaves it: `git status --porcelain` prints anything (uncommitted
+   changes), `git rev-parse HEAD` differs from the PR's `headRefOid` from `gh pr view <number> --json headRefOid`
+   (local commits not in the PR), or `git branch --show-current` prints nothing (no branch checked out). With no PR,
+   Maple has no PR to match, so it always leaves the worktree. For each reason that applies, tell the user, listing the
+   files or commits, that Maple leaves that worktree for Taylor to delete by hand. Never discard anything.
+4. If the PR is `OPEN`, run `gh pr close <number> --comment "Closed without merging: no longer wanted."`.
+5. If `git ls-remote --heads origin <branch>` prints anything, run `git push origin --delete <branch>`, then confirm it
+   prints nothing.
+6. Run `jira.py transition KEY "Done"` and `jira.py update KEY --add-labels wont-do`. Then run
    `jira.py comment KEY "Closed without merging: <PR url>"`, or
    `jira.py comment KEY "Closed without merging; no PR was opened."` when there was no PR.
-9. Move the card's test cards to `Done` as in "Closing Test Cards".
-10. Report to the user: the PR closed (or none), the worktree and branches removed, the card status and label, and the
-    test cards moved to `Done`.
+7. Move the card's test cards to `Done` as in "Closing Test Cards".
+8. Report to the user: the PR closed (or none), the remote branch deleted, that Maple cleans up the worktree and local
+   branch or the reasons from step 3 that it will not, the card status and label, and the test cards moved to `Done`.
 
 ## Never
 

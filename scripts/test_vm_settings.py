@@ -706,22 +706,15 @@ class TestVmSettings(unittest.TestCase):
         self.assertFalse(stray, f"creating a git folder for {missing}, which is not cloned")
         self.assertEqual(pack_refs.stdout.strip(), "false", "turning off ref packing")
 
-    def test_desktop_excluded_git_runs_without_hooks(self):
+    def test_desktop_excludes_no_git(self):
         # given
-        prefix = "git -c core.hooksPath=/dev/null -c core.fsmonitor=false "
+        settings = read_json(DESKTOP)
 
         # when
-        excluded = read_json(DESKTOP)["sandbox"]["excludedCommands"]
-        git = [c for c in excluded if c.startswith("git ")]
+        excluded = settings["sandbox"]["excludedCommands"]
 
         # then
-        for command in git:
-            self.assertTrue(command.startswith(prefix), f"running {command} with hooks on")
-        self.assertEqual(
-            set(git),
-            {prefix + "worktree remove *", prefix + "worktree prune", prefix + "branch -D *"},
-        )
-        self.assertEqual([c for c in excluded if c.startswith("gh ")], ["gh pr merge --repo *"])
+        self.assertEqual(excluded, ["gh pr merge --repo *"], "running git outside the sandbox")
 
     def test_card_skill_runs_excluded_commands_as_listed(self):
         # given
@@ -729,16 +722,24 @@ class TestVmSettings(unittest.TestCase):
             skill = f.read()
 
         # when
-        bare = re.findall(r"`git (worktree remove|worktree prune|branch -D)", skill)
         merges = re.findall(r"`gh pr merge [^`]*`", skill)
 
         # then
-        self.assertEqual(bare, [], "running excluded git without hooks off")
         self.assertTrue(merges)
         for merge in merges:
             self.assertTrue(merge.startswith("`gh pr merge --repo "), f"letting {merge} run local git")
             self.assertIn(" --match-head-commit <commit>", merge, f"leaving {merge} unpinned")
 
+    def test_card_skill_leaves_cleanup_to_maple(self):
+        # given
+        with open(CARD_SKILL) as f:
+            skill = f.read()
+
+        # when
+        cleanup = re.findall(r"worktree remove|worktree prune|branch -D", skill)
+
+        # then
+        self.assertEqual(cleanup, [], "card skill still removes worktrees")
 
 if __name__ == "__main__":
     unittest.main()

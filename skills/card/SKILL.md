@@ -121,13 +121,23 @@ If rules 1 and 2 conflict, stop and ask the user.
 14. **Agent review.** Run "Agent Review" below. It ends with CI green and the open-fix gate exiting 0.
 15. **Security pass.** Run "Security Pass" below.
 16. **Finish.**
+    - Ask the open questions first. They are the `**Reviewer note:**` threads that are not resolved, and the questions
+      in Agent Review's general comment with no `**Claude:**` reply. With none, skip to the In Review move. Otherwise
+      ask Taylor all of them in one terminal message, numbered. Write each in one or two plain-English sentences
+      saying what is undecided, the choices, and what each would mean for the app. Name code by what it does, not by
+      file and line. Then stop and wait, before the In Review move, so Maple shows that the session needs Taylor.
+    - When Taylor answers, make any change an answer calls for, test-first as in step 6. Run `make pre-pr`,
+      `git push origin HEAD`, "Recheck Needs Taylor", and watch CI as in step 12. Update the PR body's deviations and
+      card impacts if an answer changed them. Reply in each question's thread with
+      `**Claude:** Taylor: <the answer in a sentence>. <what changed and the short sha, or "No change.">`, and resolve
+      the thread. Answer the general-comment questions in one top-level comment in the same form.
     - Run `jira.py transition KEY "In Review"`.
     - Comment on the card with the CI result, deviations, the Needs Taylor list, card impacts, the number of findings
-      Agent Review fixed, its open questions, each with the file and line it is on, and the security fixes and
-      "N findings need you" from the Security Pass, and its trust model warning if it printed one.
+      Agent Review fixed, the number of questions Taylor answered, and the security fixes and "N findings need you"
+      from the Security Pass, and its trust model warning if it printed one.
     - Report to the user in the same order: the PR URL, the CI status, deviations, Needs Taylor, card impacts, the
-      number of findings fixed, only the open questions, each with the file and line it is on and a link to the PR for
-      replies, "N findings need you", and the trust model warning. Then list the tests.
+      number of findings fixed, the number of questions Taylor answered, "N findings need you", and the trust model
+      warning. Then list the tests.
     - Then run "Review Round" once.
 
 ## Trust Model
@@ -215,7 +225,7 @@ them, so the PR reaches Taylor with only real questions left open.
    - `fix` starting with `New card:` or `Card impact:`: add it to the PR's "Card impacts" section as in "Card Impacts".
    - A finding that shows the card's goal no longer holds: stop and ask.
    - A finding you judge wrong: change nothing, and reply with `**Claude:** not changed: <reason>`.
-   - `question`: leave it open for Taylor.
+   - `question`: keep it for the questions in step 16.
 6. Run `make pre-pr`. It must exit 0. Commit with plain-English messages, `git push origin HEAD`, run "Recheck Needs
    Taylor", and watch CI as in step 12.
 7. Reply to each handled finding:

@@ -123,8 +123,9 @@ If rules 1 and 2 conflict, stop and ask the user.
 16. **Finish.**
     - Ask the open questions first. They are the `**Reviewer note:**` threads that are not resolved, the questions
       in Agent Review's general comment with no `**Claude:**` reply, and any `question` finding Agent Review could not
-      post. With none, skip to the In Review move. Otherwise
-      ask Taylor all of them in one terminal message, numbered. Write each in one or two plain-English sentences
+      post. Count a thread or comment only when its first comment is by the login from `gh api user --jq .login`, as
+      in Review Round step 2. With none, skip to the In Review move. Otherwise ask Taylor all of them in one terminal
+      message, numbered. Write each in one or two plain-English sentences
       saying what is undecided, the choices, and what each would mean for the app. Name code by what it does, not by
       file and line. Then stop and wait, before the In Review move, so Maple shows that the session needs Taylor.
     - When Taylor answers, make any change an answer calls for, test-first as in step 6. Run `make pre-pr`,
@@ -133,7 +134,8 @@ If rules 1 and 2 conflict, stop and ask the user.
       them. Reply in each question's thread with
       `**Claude:** Taylor: <the answer in a sentence>. <what changed and the short sha, or "No change.">`, and resolve
       the thread. Answer the general-comment questions in one top-level comment in the same form. Record the answers to
-      questions that were never posted in the card comment below, since they have no thread.
+      questions that were never posted in the card comment below, since they have no thread. If anything was pushed,
+      run "Security Pass" again before the In Review move.
     - Run `jira.py transition KEY "In Review"`.
     - Comment on the card with the CI result, deviations, the Needs Taylor list, card impacts, the number of findings
       Agent Review fixed, the number of questions Taylor answered, the answers to any questions that were never

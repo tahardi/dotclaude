@@ -107,7 +107,8 @@ Each section has, in order:
 - `**Files:**` with `- Create:`, `- Modify:`, `- Delete:` lines, each path in backticks.
 - `- [ ] **Step 1: <Name> test.**` steps in pairs: a test that names the exact test names, inputs, and expected
   results, then the implementation that makes it pass (signatures, error messages starting with an "-ing" verb).
-- `**Acceptance criteria:**` the tests that pass, `Needs Taylor:` hand checks, and the pre-PR command exiting 0.
+- `**Acceptance criteria:**` the tests that pass, `Needs Taylor (pre-merge):` hand checks, and the pre-PR command
+  exiting 0. Write `Needs Taylor (post-merge, because <reason>):` only when a check cannot run before merge.
 
 Below the summary, write each card for a less capable model working without this conversation. Points (1, 2, 3,
 5, 8) measure the user's review effort: more for large diffs, security- or data-sensitive code, languages the user is

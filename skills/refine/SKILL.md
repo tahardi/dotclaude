@@ -58,7 +58,8 @@ the card.
 **Acceptance criteria:**
 
 - The Step 1, 3, ... tests pass.
-- Needs Taylor: <the hand test in the repo's try command, on `test-card` cards, naming what Taylor should see>.
+- Needs Taylor (pre-merge): <the hand test in the repo's try command, on `test-card` cards, naming what Taylor
+  should see>.
 - `<the repo's pre-PR command>` exits 0.
 
 ## Rules
@@ -69,5 +70,7 @@ the card.
 - Steps come in pairs: a test step naming the exact `describe` and `test` names, then the implementation it drives.
 - Name function signatures and error messages; error messages start with an "-ing" verb.
 - Follow both CLAUDE.md files: tests next to the code, `// given` `// when` `// then`, `test.each` for cases with one shape, one unit per file, no comments.
+- Hand tests run before merge. Write `Needs Taylor (post-merge, because <reason>):` only when a check cannot run
+  before merge, and say why.
 - Drop bug-report logs, and quote only the lines that explain the bug.
 - Never change a card that is not labeled `needs-refinement`, except to link it as a blocker.

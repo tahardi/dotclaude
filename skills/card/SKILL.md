@@ -67,24 +67,37 @@ If rules 1 and 2 conflict, stop and ask the user.
    - Run `make pre-pr` from the worktree root. It must exit 0. On failure, find the root cause, fix it, and run it again.
    - Check each acceptance criterion and note the evidence: a test name, a command and its output, or a file.
    - Criteria you cannot check (on-device checks, anything needing the user's hardware or accounts) go in a "Needs Taylor" list. They do not block the PR.
-   - Write each Needs Taylor item as a short heading, then every command Taylor runs in a fenced `bash` block (one
-     command per line, never inline in a sentence), then an "Expect:" line saying what Taylor should see. Start the
-     section with a block that `cd`s into the worktree, and put setup Taylor needs first (a build, a throwaway config)
-     in its own block. Make placeholders shell variables set at the top of the block that uses them, such as
+   - Split Needs Taylor into `### Pre-merge` and `### Post-merge` subsections, and leave out an empty one. A step is
+     pre-merge by default: Taylor runs it on the branch, with the repo's try command in the worktree, test cards, or a
+     branch build. A step goes under Post-merge only when it cannot run before the merge, with one plain sentence
+     saying why.
+   - Number every step. Each one is a plain sentence saying what to do, then a fenced `bash` block with the commands,
+     one per line, if there are any, then "Expect:" and a plain sentence saying what Taylor should see, then a fenced
+     `text` block with the expected output, if there is any. Never put a command inside a sentence.
+   - Start Pre-merge with a block that `cd`s into the worktree, and put setup Taylor needs first (a build, a throwaway
+     config) in its own step. Make placeholders shell variables set at the top of the block that uses them, such as
      `IPHONE=192.0.2.5`, so the rest copies unchanged.
    - If a Needs Taylor check needs made-up cards, create each one with `jira.py test-card PROJECT SUMMARY`, with
      a description that has whatever the check needs (headings, lists, and so on). It adds the `[TEST]` prefix and
      the `test-card` label, assigns the card to Taylor (unassigned cards don't show in Taylor's sprint), and adds it
-     to the active sprint. Name each card's key in the Needs Taylor item that uses it. Claude moves these cards to
+     to the active sprint. Name each card's key in the Needs Taylor step that uses it. Claude moves these cards to
      `Done` at merge or close (see "Closing Test Cards"), so Taylor never has to.
 9. **Commit and push.** Use plain-English commit messages that follow this session's attribution instructions. Then `git push origin HEAD`.
 10. **Open the PR** with `gh pr create`:
    - Title: `[KEY] <card summary>`.
-   - Body: follow `.github/pull_request_template.md` and fill in every section. Link the card with its URL from `jira.py get`.
-   - Add a section listing each acceptance criterion with its evidence.
-   - Add "Deviations from the card" and "Needs Taylor" sections, or write "None" in each.
-   - Add a "Card impacts" section from "Card Impacts" below, or write "None".
-   - In a repo that builds the Xena VM (it has `vm/cloud-init/`), add one line at the top of "Needs Taylor":
+   - Body: write these parts in this order, and nothing else:
+     1. `## Summary`: the card's Problem, Goal, and Done when lines, copied from the card.
+     2. `## Deviations from the card`: one or two short plain-English paragraphs saying at a high level what differs
+        from the card, why, and what it means for the app, or "None". Keep this heading: Maple and the retro skill
+        read it.
+     3. `## Needs Taylor`: the Pre-merge and Post-merge subsections from step 8, or "None" when both are empty.
+     4. `## Card impacts`: from "Card Impacts" below, or "None".
+     5. The "Agent review" line: `Agent review: pending`. Agent Review sets it to `Agent review: N fixed, M questions`.
+     6. The contents of the repo's `.github/pull_request_template.md`, as they are, when the repo has one.
+   - Write the whole body in plain English for a person who has not read the code. Name no code, file, function, or
+     variable inside a sentence unless no plain word works. Put commands and output only in fenced blocks. Prefer a
+     short summary of what happens and its effect to a bulleted list of small facts.
+   - In a repo that builds the Xena VM (it has `vm/cloud-init/`), add one line at the top of "Pre-merge":
      `Rebuild the VM: no`, `no, apply by hand`, or `yes`, with one plain sentence why. Desktop code reaches Taylor
      through `make install` of a release and never needs a rebuild. Only what the VM build installs does: anything in
      `vm/cloud-init/`, the base image, mirror, or package list, and the pinned npm, Claude Code, or dotclaude versions.
@@ -92,15 +105,14 @@ If rules 1 and 2 conflict, stop and ask the user.
      a way to apply it to the running VM: a root command through the guest agent (`sudo virsh -c qemu:///system
      qemu-agent-command <vm> '{"execute":"guest-exec",...}'`, then `guest-exec-status` to read its output), a service
      restart, or `xena vm provision`. When every VM change can be applied that way, write `no, apply by hand` and add
-     the steps as a Needs Taylor item that says what Taylor should see. Write `yes` only when one cannot, such as a new
+     the steps as a Needs Taylor step that says what Taylor should see. Write `yes` only when one cannot, such as a new
      base image or package set, and name that change.
-   - Add one "Agent review" line: `Agent review: pending`. Agent Review sets it to `Agent review: N fixed, M questions`.
-   - Add a "Tests" section: one bullet per test added or changed, naming the behavior it guards.
 11. **Comment on the card:** `jira.py comment KEY "PR: <url>"`.
 12. **Watch CI.**
     - Wait until `gh pr checks <number>` lists checks. They can take up to a minute to appear.
     - Run `gh pr checks <number> --watch --interval 60` in the background, and continue when it finishes.
-    - If a check fails, run `gh run view <run-id> --log-failed`, fix the root cause, run `make pre-pr`, push a new commit, and watch again.
+    - If a check fails, run `gh run view <run-id> --log-failed`, fix the root cause, run `make pre-pr`, push a new commit, run
+      "Recheck Needs Taylor", and watch again.
     - Stop after 3 fix rounds. Then comment on the card and tell the user what is still failing.
 13. **After CI passes,** do any card steps that depend on a CI run, such as adding required status checks to the ruleset. If a step needs permissions you don't have, add it to "Needs Taylor".
 14. **Agent review.** Run "Agent Review" below. It ends with CI green and the open-fix gate exiting 0.
@@ -201,8 +213,8 @@ them, so the PR reaches Taylor with only real questions left open.
    - A finding that shows the card's goal no longer holds: stop and ask.
    - A finding you judge wrong: change nothing, and reply with `**Claude:** not changed: <reason>`.
    - `question`: leave it open for Taylor.
-6. Run `make pre-pr`. It must exit 0. Commit with plain-English messages, `git push origin HEAD`, and watch CI as in
-   step 12.
+6. Run `make pre-pr`. It must exit 0. Commit with plain-English messages, `git push origin HEAD`, run "Recheck Needs
+   Taylor", and watch CI as in step 12.
 7. Reply to each handled finding:
    - Inline threads: reply in the thread with `**Claude:** fixed in <short sha>`, `**Claude:** added to Card impacts`,
      or the reason it was not changed. Then resolve the thread with
@@ -215,8 +227,8 @@ them, so the PR reaches Taylor with only real questions left open.
 9. Run the reviewThreads query from "Review Round" step 1 and pipe its output to
    `python3 ~/.claude/skills/card/scripts/review_notes.py open`. It prints each unresolved `**Reviewer fix:**` thread
    and exits 1 while any is left. Handle each one as in steps 5 to 7, then run it again. It must exit 0 before step 15.
-10. Update the PR body with `gh pr edit`: set `Agent review: N fixed, M questions`, add a bullet to the "Tests" section
-    for each test Agent Review added, and update the deviations and card impacts.
+10. Update the PR body with `gh pr edit`: set `Agent review: N fixed, M questions`, and update the deviations and card
+    impacts.
 
 Agent Review runs once per card. Review Rounds do not repeat it.
 
@@ -234,6 +246,15 @@ make other cards wrong or show missing work.
    <keys>, <points> pts): <what it covers>`.
 4. Put the bullets in the PR's "Card impacts" section, or "None". Add the opt-in triage bullets from "Trust Model"
    unchanged. Do not change other cards now. They are applied at merge, after the user has reviewed them.
+
+## Recheck Needs Taylor
+
+Run this after every change pushed once the PR is open, so the hand-test steps still match the branch.
+
+1. Run every Needs Taylor command the sandbox allows, and compare its output with the step's Expect.
+2. For the steps you cannot run, check each path, command, flag, script, make target, test card key, and expected
+   text against the branch.
+3. Rewrite every stale step in the format from step 8, and update the PR body with `gh pr edit`.
 
 ## Security Pass
 
@@ -343,8 +364,8 @@ to decide. Severity is advisory: the pass never blocks the card, and it posts no
      changed lines, or you judge it wrong, or it would weaken auth, permissions, TLS, a sandbox, Claude settings, or a
      test, or it would add a dependency, an install script, or a network call. Drop that change with
      `git restore -- <its files>` and treat the finding as `decide`, saying why in its `defense`.
-   - Then run `make pre-pr`, push a new commit, and watch CI as in Workflow step 12. A fix that departs from the card
-     is a deviation.
+   - Then run `make pre-pr`, push a new commit, run "Recheck Needs Taylor", and watch CI as in Workflow step 12. A fix
+     that departs from the card is a deviation.
    - Post one comment whose first line is `**Claude:** Security pass fixes:`, with one line per fix giving its
      severity, every place it fixed as `<file>:<line>`, the title, and the short sha that fixed it.
    - If the fixes cannot get CI green there, write the `decide` findings as in steps 6 and 7, do not move the card, tell
@@ -385,8 +406,7 @@ to decide. Severity is advisory: the pass never blocks the card, and it posts no
    finding unfiltered and adds `"warning"`: report that warning at "Finish". If it exits 1 with
    `reading findings input:`, fix the data it names and run it again. On any other failure, tell the user what it
    printed and carry on: the pass never blocks.
-8. Run `gh pr edit` to add a "Tests" bullet for each test these fixes added, and to update the deviations and the card
-   impacts, as in Agent Review step 10. Leave that step's `Agent review:` line as Agent Review set it; these fixes are
+8. Run `gh pr edit` to update the deviations and the card impacts, as in Agent Review step 10. Leave that step's `Agent review:` line as Agent Review set it; these fixes are
    not Agent Review findings.
 9. List what you fixed (or "none") and "N findings need you", with N the number of `ids`, in the card comment, and
    report both at "Finish". When step 7 printed `"held"`, also list "H findings held back by earlier decisions".
@@ -440,8 +460,8 @@ commit. The card's findings file is `<KEY>.json` in `$MAPLE_FINDINGS_DIR` (defau
    model itself, and prints `{"added": N}`. It changes nothing when the worktree has no model. If N is above 0, commit
    with the message "Record finding decisions in the trust model". If it exits 1, tell the user what it printed and
    carry on.
-6. Run `gh pr edit` to add a "Tests" bullet for each test the Fix now changes added, and to update the deviations,
-   as in Agent Review step 10. Then `git push origin HEAD`, and watch CI as in Workflow step 12.
+6. Run `gh pr edit` to update the deviations, as in Agent Review step 10. Then `git push origin HEAD`, run "Recheck
+   Needs Taylor", and watch CI as in Workflow step 12.
 7. Use the Write tool to save one PR comment to a new scratchpad file. Its first line is
    `**Claude:** Security decisions:`, then one line per finding: its id, title, severity, decision, Taylor's reason
    (or "none"), and the short sha or new card key. A Fix now line also lists every place fixed as `<file>:<line>`,
@@ -491,8 +511,7 @@ waiting for Apply decisions in Maple. Never apply them here.
      contradicts CLAUDE.md, or is unclear, stop and ask.
    - Make the changes, following the Workflow rules: tests first where behavior changes, `make pre-pr` exits 0, plain
      new commits, `git push origin HEAD`.
-   - Update the PR body if the acceptance evidence, deviations, Needs Taylor list, rebuild line, or card impacts
-     changed. A comment
+   - Run "Recheck Needs Taylor". Update the PR body if the deviations, rebuild line, or card impacts changed. A comment
      that drops or changes a card impact counts as feedback; update the "Card impacts" section to match.
    - Reply to each comment. Inline threads: reply in the thread with `**Claude:** <what changed> in <short sha>`, then
      resolve it with the `resolveReviewThread` GraphQL mutation. Top-level comments and review bodies: one top-level
@@ -528,9 +547,10 @@ waiting for Apply decisions in Maple. Never apply them here.
    - Confirm both branches are gone: `git branch --list <branch>` and `git ls-remote --heads origin <branch>` print
      nothing. Delete a leftover remote branch with `git push origin --delete <branch>`.
    - Run `jira.py transition KEY "Done"`, then `jira.py comment KEY "Merged: <PR url>"`.
+   - Post the post-merge steps as in "Posting Post-merge Steps".
    - Apply the PR's "Card impacts" as in "Applying Card Impacts", unless the section says "None".
    - Move the card's test cards to `Done` as in "Closing Test Cards".
-   - Report the merge, the cleanup, the card status, the applied impacts (with any new card keys), the test cards
+   - Report the post-merge steps first, if any, then the merge, the cleanup, the card status, the applied impacts (with any new card keys), the test cards
      moved to `Done`, and the decisions waiting as in step 5 to the user.
 5. **If there is neither,** first check for a top-level comment that plainly approves and has no later `**Claude:**`
    comment, counted as in step 2. If there is one, tell the user a comment cannot approve, and to approve with a review
@@ -571,12 +591,21 @@ reviewed it with the code.
 
 Run this after a merge or a close. The made-up cards from step 8 are only for hand testing, so they end with the card.
 
-1. Collect the card keys named in the PR's "Needs Taylor" section (`gh pr view <number> --json body`). With no PR,
-   use the test cards this session created.
+1. Collect the card keys named in the PR's "Needs Taylor" section, both its Pre-merge and Post-merge subsections
+   (`gh pr view <number> --json body`). With no PR, use the test cards this session created.
 2. For each key, run `jira.py get <OTHER>`. Skip it unless its summary starts with `[TEST]` and its labels include
    `test-card`, so a real card named in the section is never closed.
 3. Run `jira.py transition <OTHER> "Done"` for each card that is not already `Done`.
 4. Comment on this card listing the test cards moved to `Done`, or skip the comment when there were none.
+
+### Posting Post-merge Steps
+
+Run this after a merge, so the post-merge steps outlive the PR description.
+
+1. Read the merged PR body with `gh pr view <number> --json body`. If it has no `### Post-merge` subsection, skip the
+   rest.
+2. Use the Write tool to save `Post-merge steps from <PR url>:` followed by that subsection's steps to a new scratchpad
+   file, then run `jira.py comment KEY "$(cat <file>)"`.
 
 ### Finishing a Merged Card
 
@@ -606,10 +635,11 @@ what was recorded for it, and report only those to the user. Skip the comment wh
 
    Confirm both branches are gone with `git branch --list <branch>` and `git ls-remote --heads origin <branch>`.
 4. Run `jira.py transition KEY "Done"`, then `jira.py comment KEY "Merged: <PR url>"`.
-5. Apply the PR's "Card impacts" as in "Applying Card Impacts", unless the section says "None".
-6. Move the card's test cards to `Done` as in "Closing Test Cards".
-7. Comment on the card with each decision and what was recorded for it, new card keys included. Report to the user:
-   the PR was merged by Taylor, each decision and its new card key, the cleanup, the card status, the applied impacts,
+5. Post the post-merge steps as in "Posting Post-merge Steps".
+6. Apply the PR's "Card impacts" as in "Applying Card Impacts", unless the section says "None".
+7. Move the card's test cards to `Done` as in "Closing Test Cards".
+8. Comment on the card with each decision and what was recorded for it, new card keys included. Report to the user:
+   the post-merge steps first, if any, then that the PR was merged by Taylor, each decision and its new card key, the cleanup, the card status, the applied impacts,
    and the test cards moved to `Done`. Never say the PR is waiting for review.
 
 ### Sync with Main
@@ -622,7 +652,7 @@ what was recorded for it, and report only those to the user. Skip the comment wh
    then stop and ask.
 4. Run `make pre-pr`. It must exit 0. Fix anything main broke, such as renamed functions or changed fixtures, in a
    separate commit.
-5. `git push origin HEAD`, then watch CI as in step 12.
+5. `git push origin HEAD`, run "Recheck Needs Taylor", then watch CI as in step 12.
 6. Comment on the card: `Merged main into the PR` plus the conflicts you resolved, if any. Do not comment on the PR:
    a `**Claude:**` comment there would mark open feedback as handled.
 

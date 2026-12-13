@@ -136,8 +136,9 @@ If rules 1 and 2 conflict, stop and ask the user.
       questions that were never posted in the card comment below, since they have no thread.
     - Run `jira.py transition KEY "In Review"`.
     - Comment on the card with the CI result, deviations, the Needs Taylor list, card impacts, the number of findings
-      Agent Review fixed, the number of questions Taylor answered, and the security fixes and "N findings need you"
-      from the Security Pass, and its trust model warning if it printed one.
+      Agent Review fixed, the number of questions Taylor answered, the answers to any questions that were never
+      posted, and the security fixes and "N findings need you" from the Security Pass, and its trust model warning if
+      it printed one.
     - Report to the user in the same order: the PR URL, the CI status, deviations, Needs Taylor, card impacts, the
       number of findings fixed, the number of questions Taylor answered, "N findings need you", and the trust model
       warning. Then list the tests.
@@ -222,7 +223,8 @@ them, so only real questions are left, and step 16 asks Taylor those before the 
       <scratchpad>/review.diff`. If it printed anything, pipe that to `gh pr comment <number> --body-file -`.
    3. A failed post never stops the card. If the `gh api` call fails, run the `comment` command with `/dev/null` in
       place of the diff, so every finding goes in the PR comment with its file and line. If `gh pr comment` fails, try
-      it once more. If it still fails, put the unposted findings in the step 16 report.
+      it once more. If it still fails, put the unposted fixes in the step 16 report, and keep the unposted questions
+      for the questions in step 16.
 5. Act on each finding:
    - `fix`: fix it, test-first as in step 6. A fix that departs from the card is a deviation.
    - `fix` starting with `New card:` or `Card impact:`: add it to the PR's "Card impacts" section as in "Card Impacts".

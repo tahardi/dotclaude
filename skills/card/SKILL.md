@@ -569,9 +569,11 @@ waiting for Apply decisions in Maple. Never apply them here.
 Read the "Card impacts" section from the merged PR body (`gh pr view <number> --json body`). It is final: the user
 reviewed it with the code.
 
-1. **Changes to existing cards:** for each one, run
-   `jira.py comment <OTHER> "Card impact from KEY (<PR url>): <the change>"`. The comment must start with
-   `Card impact from`; `jira.py get` prints those comments as Amendments. Never edit another card's description.
+1. **Changes to existing cards:** for each one, use the Write tool to save
+   `Card impact from KEY (<PR url>): <the change>` to a new scratchpad file, never a heredoc, then run
+   `jira.py comment <OTHER> "$(cat <file>)"`. The impact text came from the PR body, so it never goes on the command
+   line itself. The comment must start with `Card impact from`; `jira.py get` prints those comments as Amendments.
+   Never edit another card's description.
 2. **New cards:** for each one, use the Write tool to save its summary and its description to two new scratchpad
    files, never a heredoc, and pipe the description to `jira.py create <PROJECT> "$(cat <summary file>)" --epic <epic>
    --labels <labels> --points <n> --blocked-by <keys> --blocks <keys>`. The summary may come from finding text, so it

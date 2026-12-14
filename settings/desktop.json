@@ -298,7 +298,9 @@
         "index.crates.io",
         "static.crates.io",
         "static.rust-lang.org",
-        "huggingface.co"
+        "huggingface.co",
+        "pypi.org",
+        "files.pythonhosted.org"
       ]
     }
   },

@@ -524,6 +524,7 @@ class TestVmSettings(unittest.TestCase):
             "vuln.go.dev",
             "registry.npmjs.org",
             "www.electronjs.org",
+            "artifacts.electronjs.org",
             "index.crates.io",
             "static.crates.io",
             "static.rust-lang.org",

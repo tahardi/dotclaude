@@ -40,7 +40,7 @@ the card.
 **Workflow:**
 
 1. `git -C <repo path> fetch origin && git -C <repo path> worktree add ~/Documents/code/wts/<repo>-<key>-<slug> -b <key>-<slug> --no-track origin/main` (<key> is the card key in lower case; <slug> is two or three words)
-2. Work only inside that worktree. Never commit to `main`. <setup command, e.g. Run `npm ci` first.>
+2. Work only inside that worktree. Never commit to `main`. <setup command the repo's README asks for before its pre-PR command, if any; omit it when that command installs dependencies itself>
 3. Follow the steps in order: write the test, see it fail, then implement.
 4. `<the repo's pre-PR command>` from the worktree root must exit 0.
 5. Open the PR titled `[<KEY>] <Summary in Title Case>`; the card skill writes its body.

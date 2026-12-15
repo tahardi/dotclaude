@@ -5,7 +5,8 @@ import unittest
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKILLS = os.path.join(REPO, "skills")
 HOME_PATH = re.compile(r"~/\.claude|\$HOME/\.claude|expanduser\([\"']~/\.claude")
-SKILL_DIR_PATH = re.compile(r"\$\{CLAUDE_SKILL_DIR\}/([^\s\"'`)]+)")
+SKILL_DIR_PATH = re.compile(r"(?:\$\{CLAUDE_SKILL_DIR\}|<skill-dir>)/([^\s\"'`)]+)")
+AUDIT_HOME_PATH = re.compile(r"~/\.claude/skills/[^/\s`]+/scripts")
 AUDIT = os.path.join("skills", "audit", "SKILL.md")
 
 
@@ -29,14 +30,13 @@ def read_lines(path):
 class TestSkillPaths(unittest.TestCase):
     def test_no_home_claude_paths(self):
         for path in skill_files():
-            if relative(path) == AUDIT:
-                continue
             with self.subTest(file=relative(path)):
                 # given
                 lines = read_lines(path)
+                pattern = AUDIT_HOME_PATH if relative(path) == AUDIT else HOME_PATH
 
                 # when
-                got = [f"{relative(path)}:{n}" for n, line in enumerate(lines, 1) if HOME_PATH.search(line)]
+                got = [f"{relative(path)}:{n}" for n, line in enumerate(lines, 1) if pattern.search(line)]
 
                 # then
                 self.assertEqual(got, [])

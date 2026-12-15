@@ -14,12 +14,12 @@ deployment, observability, upgrades, and backups are requirements from the first
 `/project` creates the vault folder, the notes, the Jira project, the cards, and the sprint. It never creates a
 repo, writes code, or sets up a dev environment. Those are cards, because each project's setup differs.
 
-**Scripts** (in `~/.claude/skills/project/scripts/`, run with `python3`; each prints usage with no arguments):
+**Scripts** (in `${CLAUDE_SKILL_DIR}/scripts/`, run with `python3`; each prints usage with no arguments):
 
 - `ideas.py list|remove N` reads Ideas note text on stdin.
 - `check_spec.py SPEC [--approved]` fails until the spec has every required section and requirement kind.
 - `cards.py check|apply MANIFEST` validates the plan and manifest, then creates everything in Jira.
-- `~/.claude/skills/card/scripts/jira.py` for `create-project`, `sprint-create`, `sprint-add`, and the rest.
+- `${CLAUDE_SKILL_DIR}/../card/scripts/jira.py` for `create-project`, `sprint-create`, `sprint-add`, and the rest.
 
 Use the scripts for every step they cover. Never do by hand what a script does. If a script is wrong, fix the
 script and say so. Never print `~/.config/jira/env`. Vault reads and writes go through the anchorhold MCP tools
@@ -107,16 +107,17 @@ Each section has, in order:
 - `**Files:**` with `- Create:`, `- Modify:`, `- Delete:` lines, each path in backticks.
 - `- [ ] **Step 1: <Name> test.**` steps in pairs: a test that names the exact test names, inputs, and expected
   results, then the implementation that makes it pass (signatures, error messages starting with an "-ing" verb).
-- `**Acceptance criteria:**` the tests that pass, `Needs Taylor:` hand checks, and the pre-PR command exiting 0.
+- `**Acceptance criteria:**` the tests that pass, `Needs Taylor (pre-merge):` hand checks, and the pre-PR command
+  exiting 0. Write `Needs Taylor (post-merge, because <reason>):` only when a check cannot run before merge.
 
 Below the summary, write each card for a less capable model working without this conversation. Points (1, 2, 3,
 5, 8) measure the user's review effort: more for large diffs, security- or data-sensitive code, languages the user is
 new to, and on-device testing.
 
-The first epic is Project Setup. Its cards create the repo (README, .gitignore, PR template, Makefile with
-`.DEFAULT_GOAL := pre-pr`), the dev environment, CI, and the `main` ruleset. A card that runs before the repo
-exists, and any card of manual steps or decisions for the user, sets `"workflow": false`. Manual cards carry the
-`needs-taylor` label.
+The first epic is Project Setup. Its cards create the repo (README, .gitignore, a PR template holding only a
+`## Pre-Merge Checklist`, Makefile with `.DEFAULT_GOAL := pre-pr`), the dev environment, CI, and the `main` ruleset.
+A card that runs before the repo exists, and any card of manual steps or decisions for the user, sets
+`"workflow": false`. Manual cards carry the `needs-taylor` label.
 
 ## Manifest
 

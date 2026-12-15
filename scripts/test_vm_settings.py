@@ -124,6 +124,12 @@ class TestVmSettings(unittest.TestCase):
         ]:
             self.assertEqual(settings["env"][key], "1", key)
         self.assertEqual(settings["env"]["ENABLE_CLAUDEAI_MCP_SERVERS"], "false")
+        self.assertEqual(settings["env"]["CARGO_HOME"], "/home/dev/.cache/claude-cargo")
+        vm_write = [p.replace("~", "/home/dev", 1).rstrip("/") for p in sandbox["filesystem"]["allowWrite"]]
+        self.assertTrue(
+            any(settings["env"]["CARGO_HOME"].startswith(p + "/") for p in vm_write),
+            "writing CARGO_HOME outside allowWrite",
+        )
         self.assertEqual(
             settings["env"]["MAPLE_HOOKS_FILE"],
             "/home/dev/.xena/hooks.jsonl",
@@ -438,6 +444,18 @@ class TestVmSettings(unittest.TestCase):
         # then
         self.assertEqual(results, cases)
 
+    def test_claude_login(self):
+        # given
+        vm = read_json(VM_MANAGED)
+        desktop = read_json(DESKTOP)
+
+        # when
+        login = vm["env"].get("MAPLE_CLAUDE_LOGIN", "")
+
+        # then
+        self.assertRegex(login, r"^[a-z0-9-]+\[bot\]$")
+        self.assertNotIn("MAPLE_CLAUDE_LOGIN", desktop.get("env", {}))
+
     def test_vm_managed_mcp(self):
         # given
         path = VM_MANAGED_MCP
@@ -529,6 +547,18 @@ class TestVmSettings(unittest.TestCase):
             self.assertFalse(
                 any(shared == p.rstrip("/") or shared.startswith(p.rstrip("/") + "/") for p in allow_write),
                 f"sharing Go cache {path} with unsandboxed commands",
+            )
+        cargo_home = settings["env"]["CARGO_HOME"]
+        self.assertEqual(cargo_home, "/home/bear/.cache/claude-cargo", "writing cargo home outside claude-cargo")
+        self.assertTrue(
+            any(cargo_home == p or cargo_home.startswith(p + "/") for p in allow_write),
+            "writing CARGO_HOME outside allowWrite",
+        )
+        for path in ["~/.cargo", "~/.rustup", "~/.risc0"]:
+            shared = path.replace("~", "/home/bear", 1)
+            self.assertFalse(
+                any(shared == p.rstrip("/") or shared.startswith(p.rstrip("/") + "/") for p in allow_write),
+                f"sharing Rust cache {path} with unsandboxed commands",
             )
         for plugin, feature, (off, got) in results:
             self.assertTrue(off, f"{plugin}/{feature}: {got}")
@@ -694,22 +724,15 @@ class TestVmSettings(unittest.TestCase):
         self.assertFalse(stray, f"creating a git folder for {missing}, which is not cloned")
         self.assertEqual(pack_refs.stdout.strip(), "false", "turning off ref packing")
 
-    def test_desktop_excluded_git_runs_without_hooks(self):
+    def test_desktop_excludes_no_git(self):
         # given
-        prefix = "git -c core.hooksPath=/dev/null -c core.fsmonitor=false "
+        settings = read_json(DESKTOP)
 
         # when
-        excluded = read_json(DESKTOP)["sandbox"]["excludedCommands"]
-        git = [c for c in excluded if c.startswith("git ")]
+        excluded = settings["sandbox"]["excludedCommands"]
 
         # then
-        for command in git:
-            self.assertTrue(command.startswith(prefix), f"running {command} with hooks on")
-        self.assertEqual(
-            set(git),
-            {prefix + "worktree remove *", prefix + "worktree prune", prefix + "branch -D *"},
-        )
-        self.assertEqual([c for c in excluded if c.startswith("gh ")], ["gh pr merge --repo *"])
+        self.assertEqual(excluded, ["gh pr merge --repo *"], "running git outside the sandbox")
 
     def test_card_skill_runs_excluded_commands_as_listed(self):
         # given
@@ -717,14 +740,52 @@ class TestVmSettings(unittest.TestCase):
             skill = f.read()
 
         # when
-        bare = re.findall(r"`git (worktree remove|worktree prune|branch -D)", skill)
         merges = re.findall(r"`gh pr merge [^`]*`", skill)
 
         # then
-        self.assertEqual(bare, [], "running excluded git without hooks off")
         self.assertTrue(merges)
         for merge in merges:
             self.assertTrue(merge.startswith("`gh pr merge --repo "), f"letting {merge} run local git")
+            self.assertIn(" --match-head-commit <commit>", merge, f"leaving {merge} unpinned")
+
+    def test_card_skill_leaves_cleanup_to_maple(self):
+        # given
+        with open(CARD_SKILL) as f:
+            skill = f.read()
+
+        # when
+        cleanup = re.findall(r"worktree remove|worktree prune|branch -D", skill)
+
+        # then
+        self.assertEqual(cleanup, [], "card skill still removes worktrees")
+
+    def test_card_skill_matches_claude_login_forms(self):
+        # given
+        with open(CARD_SKILL) as f:
+            skill = f.read()
+
+        # when
+        queries = re.findall(r"reviewThreads\(first[^`]*", skill)
+
+        # then
+        self.assertTrue(queries)
+        for query in queries:
+            self.assertIn("author{login __typename}", query, "matching a user who shares the App's name")
+        self.assertIn("`app/<name>`", skill, "missing the App login as gh pr view shows it")
+
+    def test_card_skill_finishes_merges_by_claude_login(self):
+        # given
+        with open(CARD_SKILL) as f:
+            skill = f.read()
+
+        # when
+        step = re.search(r"^1\. Run `gh pr view <number> --json mergedBy.*?(?=^2\. )", skill, re.M | re.S)
+
+        # then
+        self.assertIsNotNone(step, "finding the merger check")
+        text = step.group(0) if step else ""
+        self.assertIn("$MAPLE_CLAUDE_LOGIN", text, "stopping on merges done in the VM")
+        self.assertIn("scripts/approval.py <owner login>", text, "trusting a VM merge without Taylor's approval")
 
 
 if __name__ == "__main__":

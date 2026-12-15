@@ -206,7 +206,7 @@ def describe(manifest, plan, row, keys):
             f"2. Work only inside that worktree. Never commit to `main`.{setup}",
             "3. Follow the steps in order: write the test, see it fail, then implement.",
             f"4. `{row.get('pre_pr', manifest['pre_pr'])}` from the worktree root must exit 0.",
-            f"5. Open the PR titled `[{key}] {row['title']}`, fill in the PR template, and link this card.",
+            f"5. Open the PR titled `[{key}] {row['title']}`; the card skill writes its body.",
             "",
         ]
     out += [details, "", "### Global Constraints", ""]
@@ -351,7 +351,6 @@ def main():
     if len(args) == 2 and args[0] == "check":
         check(args[1])
     elif len(args) == 2 and args[0] == "apply":
-        sys.path.insert(0, os.path.expanduser("~/.claude/skills/card/scripts"))
         apply(args[1])
     else:
         sys.exit(USAGE)

@@ -23,7 +23,10 @@ setup() {
 
 test_desktop_links_files() {
 	setup
-	CLAUDE_DIR=$claude_dir GO_CACHE_DIR=$claude_dir/claude-go "$repo/install.sh" desktop >/dev/null
+	CLAUDE_DIR=$claude_dir \
+		GO_CACHE_DIR=$claude_dir/claude-go \
+		CARGO_CACHE_DIR=$claude_dir/claude-cargo \
+		"$repo/install.sh" desktop >/dev/null
 
 	local pair src dst
 	for pair in \
@@ -47,7 +50,10 @@ test_desktop_links_files() {
 
 test_desktop_backs_up_and_keeps_other_skills() {
 	setup
-	CLAUDE_DIR=$claude_dir GO_CACHE_DIR=$claude_dir/claude-go "$repo/install.sh" desktop >/dev/null
+	CLAUDE_DIR=$claude_dir \
+		GO_CACHE_DIR=$claude_dir/claude-go \
+		CARGO_CACHE_DIR=$claude_dir/claude-cargo \
+		"$repo/install.sh" desktop >/dev/null
 
 	[[ "$(cat "$claude_dir"/dotclaude-backup/*/CLAUDE.md)" == old ]] ||
 		{ fail "${FUNCNAME[0]}" "no CLAUDE.md backup"; return; }
@@ -65,10 +71,16 @@ test_desktop_backs_up_and_keeps_other_skills() {
 
 test_desktop_is_idempotent() {
 	setup
-	CLAUDE_DIR=$claude_dir GO_CACHE_DIR=$claude_dir/claude-go "$repo/install.sh" desktop >/dev/null
+	CLAUDE_DIR=$claude_dir \
+		GO_CACHE_DIR=$claude_dir/claude-go \
+		CARGO_CACHE_DIR=$claude_dir/claude-cargo \
+		"$repo/install.sh" desktop >/dev/null
 
 	local out
-	out=$(CLAUDE_DIR=$claude_dir GO_CACHE_DIR=$claude_dir/claude-go "$repo/install.sh" desktop)
+	out=$(CLAUDE_DIR=$claude_dir \
+		GO_CACHE_DIR=$claude_dir/claude-go \
+		CARGO_CACHE_DIR=$claude_dir/claude-cargo \
+		"$repo/install.sh" desktop)
 
 	[[ -z "$out" ]] || { fail "${FUNCNAME[0]}" "second run moved files: $out"; return; }
 	echo "PASS ${FUNCNAME[0]}"
@@ -76,7 +88,10 @@ test_desktop_is_idempotent() {
 
 test_desktop_fresh_dir() {
 	local fresh_dir=$tmp_root/fresh/.claude
-	CLAUDE_DIR=$fresh_dir GO_CACHE_DIR=$tmp_root/fresh/claude-go "$repo/install.sh" desktop >/dev/null
+	CLAUDE_DIR=$fresh_dir \
+		GO_CACHE_DIR=$tmp_root/fresh/claude-go \
+		CARGO_CACHE_DIR=$tmp_root/fresh/claude-cargo \
+		"$repo/install.sh" desktop >/dev/null
 
 	[[ "$(readlink "$fresh_dir/skills/card")" == "$repo/skills/card" ]] ||
 		{ fail "${FUNCNAME[0]}" "card not linked in fresh dir"; return; }
@@ -84,6 +99,21 @@ test_desktop_fresh_dir() {
 		{ fail "${FUNCNAME[0]}" "retro not linked in fresh dir"; return; }
 	[[ ! -e "$fresh_dir/dotclaude-backup" ]] || { fail "${FUNCNAME[0]}" "backup made with nothing to replace"; return; }
 	[[ -d "$tmp_root/fresh/claude-go/tmp" ]] || { fail "${FUNCNAME[0]}" "Go temp folder not created"; return; }
+	[[ -d "$tmp_root/fresh/claude-cargo" ]] || { fail "${FUNCNAME[0]}" "cargo home not created"; return; }
+
+	echo "PASS ${FUNCNAME[0]}"
+}
+
+test_desktop_records_commit() {
+	setup
+	CLAUDE_DIR=$claude_dir \
+		GO_CACHE_DIR=$claude_dir/claude-go \
+		CARGO_CACHE_DIR=$claude_dir/claude-cargo \
+		"$repo/install.sh" desktop >/dev/null
+
+	[[ -f "$claude_dir/dotclaude-commit" &&
+		"$(cat "$claude_dir/dotclaude-commit")" == "$(git -C "$repo" rev-parse HEAD)" ]] ||
+		{ fail "${FUNCNAME[0]}" "dotclaude-commit does not hold HEAD"; return; }
 
 	echo "PASS ${FUNCNAME[0]}"
 }
@@ -122,6 +152,11 @@ test_vm_installs_managed_files() {
 		{ fail "${FUNCNAME[0]}" "statusline.sh mode is not 755"; return; }
 	cmp -s "$repo/statusline.sh" "$managed_dir/statusline.sh" ||
 		{ fail "${FUNCNAME[0]}" "statusline.sh differs"; return; }
+	[[ -f "$managed_dir/dotclaude-commit" &&
+		"$(cat "$managed_dir/dotclaude-commit")" == "$(git -C "$repo" rev-parse HEAD)" ]] ||
+		{ fail "${FUNCNAME[0]}" "vm dotclaude-commit does not hold HEAD"; return; }
+	[[ "$(stat -c %a "$managed_dir/dotclaude-commit")" == 644 ]] ||
+		{ fail "${FUNCNAME[0]}" "dotclaude-commit mode is not 644"; return; }
 	[[ ! -e "$managed_dir/.claude/skills/card/stale.md" ]] || { fail "${FUNCNAME[0]}" "stale skill file kept"; return; }
 	[[ "$(stat -c %a "$managed_dir/.claude/skills/card/scripts")" == 755 ]] ||
 		{ fail "${FUNCNAME[0]}" "skill folder mode is not 755"; return; }
@@ -152,6 +187,36 @@ test_vm_links_user_skills() {
 	echo "PASS ${FUNCNAME[0]}"
 }
 
+test_non_git_copy_records_nothing() {
+	local copy=$tmp_root/copy managed_dir=$tmp_root/copy-vm/etc/claude-code vm_home=$tmp_root/copy-vm/home/dev
+	local target record
+	mkdir -p "$copy" "$vm_home"
+	cp -r "$repo"/{CLAUDE.md,install.sh,settings,skills,statusline.sh} "$copy/"
+	setup
+
+	for target in desktop vm; do
+		if GIT_CEILING_DIRECTORIES=$tmp_root \
+			CLAUDE_DIR=$claude_dir \
+			GO_CACHE_DIR=$claude_dir/claude-go \
+			CARGO_CACHE_DIR=$claude_dir/claude-cargo \
+			MANAGED_DIR=$managed_dir \
+			VM_HOME=$vm_home \
+			"$copy/install.sh" "$target" >/dev/null 2>&1; then
+			fail "${FUNCNAME[0]}" "$target install from a non-git copy exited 0"
+			return
+		fi
+	done
+
+	for record in "$claude_dir/dotclaude-commit" "$managed_dir/dotclaude-commit"; do
+		[[ ! -e "$record" ]] || { fail "${FUNCNAME[0]}" "$record written without a commit"; return; }
+	done
+
+	[[ -L "$claude_dir/CLAUDE.md" && -f "$managed_dir/CLAUDE.md" ]] ||
+		{ fail "${FUNCNAME[0]}" "install stopped before recording the commit"; return; }
+
+	echo "PASS ${FUNCNAME[0]}"
+}
+
 test_unknown_target() {
 	setup
 
@@ -170,7 +235,9 @@ test_desktop_links_files
 test_desktop_backs_up_and_keeps_other_skills
 test_desktop_is_idempotent
 test_desktop_fresh_dir
+test_desktop_records_commit
 test_vm_installs_managed_files
 test_vm_links_user_skills
+test_non_git_copy_records_nothing
 test_unknown_target
 exit "$((failures > 0))"

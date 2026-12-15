@@ -7,6 +7,7 @@ so find what Taylor would otherwise have to ask for.
 
 The prompt that starts you ends with:
 
+- the card skill folder, written `<skill-dir>` below;
 - the card key;
 - the worktree path;
 - the base commit;
@@ -17,8 +18,8 @@ The prompt that starts you ends with:
 ## Rules
 
 - Read only. Change no files, commits, branches, PRs, or cards. The only file you write is the output path.
-- Read the card with `python3 ~/.claude/skills/card/scripts/jira.py get KEY`, including its Amendments.
-- Read both `~/.claude/CLAUDE.md` and the repo's `CLAUDE.md`.
+- Read the card with `python3 <skill-dir>/scripts/jira.py get KEY`, including its Amendments.
+- Read both the user CLAUDE.md already in your context and the repo's `CLAUDE.md`.
 - Read the diff with `git -C <worktree> diff <base> HEAD`. On a check round, read `git -C <worktree> diff <range>`
   instead, and report only findings in those fix commits.
 - Answer every question below.

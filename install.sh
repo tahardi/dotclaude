@@ -5,6 +5,7 @@ repo=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 claude_dir=${CLAUDE_DIR:-$HOME/.claude}
 managed_dir=${MANAGED_DIR:-/etc/claude-code}
 go_cache_dir=${GO_CACHE_DIR:-$HOME/.cache/claude-go}
+cargo_home=${CARGO_CACHE_DIR:-$HOME/.cache/claude-cargo}
 vm_home=${VM_HOME:-/home/dev}
 backup_dir=$claude_dir/dotclaude-backup/$(date +%Y%m%d%H%M%S)
 skills=(audit card learn project refine repo-security-review retro)
@@ -25,10 +26,18 @@ link() {
 	ln -s "$src" "$dst"
 }
 
+record_commit() {
+	local commit
+
+	commit=$(git -C "$repo" rev-parse HEAD)
+	printf '%s\n' "$commit" >"$1"
+	chmod 0644 "$1"
+}
+
 desktop() {
 	local skill
 
-	mkdir -p "$claude_dir/skills" "$go_cache_dir/tmp"
+	mkdir -p "$claude_dir/skills" "$go_cache_dir/tmp" "$cargo_home"
 	link "$repo/CLAUDE.md" "$claude_dir/CLAUDE.md"
 	link "$repo/settings/desktop.json" "$claude_dir/settings.json"
 	link "$repo/statusline.sh" "$claude_dir/statusline.sh"
@@ -36,6 +45,8 @@ desktop() {
 	for skill in "${skills[@]}"; do
 		link "$repo/skills/$skill" "$claude_dir/skills/$skill"
 	done
+
+	record_commit "$claude_dir/dotclaude-commit"
 }
 
 vm() {
@@ -56,6 +67,7 @@ vm() {
 
 	install -d -o "$(stat -c %U "$vm_home")" -g "$(stat -c %G "$vm_home")" -m 0700 "$vm_home/.claude"
 	ln -sfn "$managed_dir/.claude/skills" "$vm_home/.claude/skills"
+	record_commit "$managed_dir/dotclaude-commit"
 }
 
 case "${1:-}" in

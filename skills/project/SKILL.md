@@ -14,12 +14,12 @@ deployment, observability, upgrades, and backups are requirements from the first
 `/project` creates the vault folder, the notes, the Jira project, the cards, and the sprint. It never creates a
 repo, writes code, or sets up a dev environment. Those are cards, because each project's setup differs.
 
-**Scripts** (in `~/.claude/skills/project/scripts/`, run with `python3`; each prints usage with no arguments):
+**Scripts** (in `${CLAUDE_SKILL_DIR}/scripts/`, run with `python3`; each prints usage with no arguments):
 
 - `ideas.py list|remove N` reads Ideas note text on stdin.
 - `check_spec.py SPEC [--approved]` fails until the spec has every required section and requirement kind.
 - `cards.py check|apply MANIFEST` validates the plan and manifest, then creates everything in Jira.
-- `~/.claude/skills/card/scripts/jira.py` for `create-project`, `sprint-create`, `sprint-add`, and the rest.
+- `${CLAUDE_SKILL_DIR}/../card/scripts/jira.py` for `create-project`, `sprint-create`, `sprint-add`, and the rest.
 
 Use the scripts for every step they cover. Never do by hand what a script does. If a script is wrong, fix the
 script and say so. Never print `~/.config/jira/env`. Vault reads and writes go through the anchorhold MCP tools

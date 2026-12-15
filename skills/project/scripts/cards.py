@@ -351,7 +351,6 @@ def main():
     if len(args) == 2 and args[0] == "check":
         check(args[1])
     elif len(args) == 2 and args[0] == "apply":
-        sys.path.insert(0, os.path.expanduser("~/.claude/skills/card/scripts"))
         apply(args[1])
     else:
         sys.exit(USAGE)

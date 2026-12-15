@@ -627,7 +627,23 @@ class TestCheckVisual(unittest.TestCase):
             ),
             ("an empty object", {}, None, "missing path"),
             ("a visual without a path", {"reach": REACH}, None, "missing path"),
-            ("a visual without reach", {"path": [step(), step()]}, None, "missing reach"),
+            ("a visual without reach", {"path": [step(), step()]}, {"path": [step(), step()]}, None),
+            ("a visual with reach keeps it", visual(), visual(), None),
+            (
+                "a fixStopsAfter inside the path is kept",
+                {"path": [step()] * 3, "fixStopsAfter": 2},
+                {"path": [step()] * 3, "fixStopsAfter": 2},
+                None,
+            ),
+            *[
+                (
+                    f"a fixStopsAfter of {stops!r}",
+                    {"path": [step()] * 3, "fixStopsAfter": stops},
+                    None,
+                    "visual fixStopsAfter is not a step number from 1 to 2",
+                )
+                for stops in (3, 0, "2", True)
+            ],
             ("null parts", {"path": None, "reach": None}, None, "missing path"),
             (
                 "a visual with a map",
@@ -951,12 +967,12 @@ class TestMain(unittest.TestCase):
                 None,
             ),
             (
-                "a visual without reach",
+                "a fixStopsAfter past the path",
                 argv,
-                json.dumps([item(visual={"path": VISUAL["path"]})]),
+                json.dumps([item(visual={"path": VISUAL["path"], "fixStopsAfter": 2})]),
                 None,
                 1,
-                "reading findings input: item 1 visual: missing reach\n",
+                "reading findings input: item 1 visual: visual fixStopsAfter is not a step number from 1 to 1\n",
                 None,
             ),
             (

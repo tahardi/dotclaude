@@ -11,12 +11,12 @@ Rewrite every open card in the project labeled `needs-refinement` so the /card s
 
 **Arguments:** `$ARGUMENTS`. The first word is the project key (`[A-Z][A-Z0-9]+`).
 
-**Jira helper:** `python3 ~/.claude/skills/card/scripts/jira.py` with `get KEY`, `list PROJECT [--label X]`, `versions PROJECT`, `update KEY [--description -] [--add-labels a,b] [--remove-labels c,d] [--points N] [--epic KEY] [--fix-version V]` (`--description -` reads the description from stdin), `link BLOCKER BLOCKED`, and `create PROJECT SUMMARY [--epic KEY] [--labels a,b] [--points N] [--fix-version V] [--blocked-by K1,K2] [--blocks K3]` (description on stdin). `--fix-version` takes a release name or a unique prefix of one, such as `1.0`. Never print or echo `~/.config/jira/env`.
+**Jira helper:** `python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py` with `get KEY`, `list PROJECT [--label X]`, `versions PROJECT`, `update KEY [--description -] [--add-labels a,b] [--remove-labels c,d] [--points N] [--epic KEY] [--fix-version V]` (`--description -` reads the description from stdin), `link BLOCKER BLOCKED`, and `create PROJECT SUMMARY [--epic KEY] [--labels a,b] [--points N] [--fix-version V] [--blocked-by K1,K2] [--blocks K3]` (description on stdin). `--fix-version` takes a release name or a unique prefix of one, such as `1.0`. Never print or echo `~/.config/jira/env`.
 
 ## Process
 
 1. **Find the cards.** Run `jira.py list PROJECT --label needs-refinement`. If it prints nothing, say so and stop. Run `jira.py list PROJECT` to get every open card and the epics (type `Epic`).
-2. **Read.** Run `jira.py get` on each card to refine and on each card it mentions. Read the repo's CLAUDE.md, `~/.claude/CLAUDE.md`, `~/.claude/skills/card/SKILL.md`, and the code each card touches.
+2. **Read.** Run `jira.py get` on each card to refine and on each card it mentions. Read the repo's CLAUDE.md, the user CLAUDE.md already in your context, `${CLAUDE_SKILL_DIR}/../card/SKILL.md`, and the code each card touches.
 3. **Ask once, up front.** List every product question the code cannot answer: behavior, placement, wording, scope, and which of two designs to use. Ask them all with AskUserQuestion before writing any card. Use as few calls as you can (up to 4 questions each), and put your recommended option first, marked "(Recommended)". Also ask which release each card belongs to, unless it already has one: run `jira.py versions PROJECT` for the choices, say which one you would pick and why, and ask one question for the whole batch when they all belong to the same release. Skip this step if there are no questions.
 4. **Research.** Start one `general-purpose` subagent per card, in parallel. Each reads only and changes nothing. Give it the card text, Taylor's answers, the open card list, the Template and Rules below, and tell it to return: a draft description, an epic, points, the Files list, blockers, and any question it could not settle. Check every path, function, and test name in the drafts against the code yourself.
 5. **Settle leftovers.** If the drafts raise new product questions, ask them in one more AskUserQuestion round.
@@ -43,7 +43,7 @@ the card.
 2. Work only inside that worktree. Never commit to `main`. <setup command, e.g. Run `npm ci` first.>
 3. Follow the steps in order: write the test, see it fail, then implement.
 4. `<the repo's pre-PR command>` from the worktree root must exit 0.
-5. Open the PR titled `[<KEY>] <Summary in Title Case>`, fill in the PR template, and link this card.
+5. Open the PR titled `[<KEY>] <Summary in Title Case>`; the card skill writes its body.
 
 **Details:** One dense paragraph: what changes for the user, what exists today (with the real function and file names), the design decisions and why, and what is out of scope.
 
@@ -58,7 +58,8 @@ the card.
 **Acceptance criteria:**
 
 - The Step 1, 3, ... tests pass.
-- Needs Taylor: <the hand test in the repo's try command, on `test-card` cards, naming what Taylor should see>.
+- Needs Taylor (pre-merge): <the hand test in the repo's try command, on `test-card` cards, naming what Taylor
+  should see>.
 - `<the repo's pre-PR command>` exits 0.
 
 ## Rules
@@ -69,5 +70,7 @@ the card.
 - Steps come in pairs: a test step naming the exact `describe` and `test` names, then the implementation it drives.
 - Name function signatures and error messages; error messages start with an "-ing" verb.
 - Follow both CLAUDE.md files: tests next to the code, `// given` `// when` `// then`, `test.each` for cases with one shape, one unit per file, no comments.
+- Hand tests run before merge. Write `Needs Taylor (post-merge, because <reason>):` only when a check cannot run
+  before merge, and say why.
 - Drop bug-report logs, and quote only the lines that explain the bug.
 - Never change a card that is not labeled `needs-refinement`, except to link it as a blocker.

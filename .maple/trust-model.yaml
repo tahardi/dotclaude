@@ -10,9 +10,8 @@ assets:
   - id: desktop-guardrails
     what: >-
       The desktop settings that keep desktop Claude in prompt mode with the sandbox on, no unsandboxed retries, the
-      deny rules, the network allowlist, and the push-to-main hook. Sandboxed Bash runs without a prompt. git worktree
-      remove, git worktree prune, and git branch -D run outside the sandbox only with git's hooks and file watcher
-      off. gh pr merge runs outside it only with --repo first, so it runs no local git. Gap: the push-to-main hook
+      deny rules, the network allowlist, and the push-to-main hook. Sandboxed Bash runs without a prompt. Only gh pr
+      merge runs outside the sandbox, and only with --repo first, so it runs no local git. Gap: the push-to-main hook
       never blocks, because grep rejects its pattern
     loss: Claude on the desktop gets Taylor's machine, keyring logins, vault, and secrets store
   - id: vm-exits
@@ -52,9 +51,8 @@ components:
       Keeping desktop Claude in prompt mode, with the sandbox on, no unsandboxed retries, the deny rules, sandboxed
       writes in each main repo's git folder limited to objects, refs, logs, worktrees, and the fetch record, with its
       main branch blocked and fetch pruning off, and the network allowlist, which lets sandboxed commands download
-      Jira attachments from Atlassian's shared media host; sandboxed Bash runs without a prompt; git worktree remove,
-      git worktree prune, and git branch -D run outside the sandbox only with git's hooks and file watcher off, and
-      gh pr merge runs outside it only with --repo first, so no local git runs; a session start hook outside the
+      Jira attachments from Atlassian's shared media host; sandboxed Bash runs without a prompt; only gh pr merge
+      runs outside the sandbox, and only with --repo first, so no local git runs; a session start hook outside the
       sandbox recreates each repo's worktrees folder and turns off ref packing in Taylor's global git settings
     limited_by: >-
       Taylor's review of every PR that changes it, and the audit flagging any desktop setting that allows more. Gap:
@@ -81,11 +79,12 @@ components:
     what: The skill instructions, the reviewer prompt, and the templates
     trusted_with: Steering sessions through each card, including the security pass, the PR, and never merging unapproved
     limited_by: >-
-      VM tokens that cannot approve or merge, Maple's merge pinned to the reviewed commit, decisions kept only in
-      Maple, and trust models read from the base commit. Gap: until Xena runs, card sessions on the desktop merge PRs
-      themselves on an approving comment, not pinned to the reviewed commit. Gap: applying finding decisions skips the
-      security pass when HEAD matches the commit the last pass reviewed and the worktree is clean, and it checks only
-      the local worktree, not the PR's head on GitHub
+      VM tokens that cannot approve or merge, Maple's merge pinned to the reviewed commit, card sessions on the desktop
+      merging only at the commit Taylor's review was on, decisions kept only in Maple, and trust models read from the
+      base commit. Gap: until Xena runs, desktop card sessions post to GitHub as Taylor, so a misled one could write
+      the approving review itself. Gap: applying finding decisions skips the security pass when HEAD matches the commit
+      the last pass reviewed and the worktree is clean, and it checks only the local worktree, not the PR's head on
+      GitHub
   - id: skill-scripts
     what: The Python scripts the skills run for Jira, findings, trust models, review notes, lessons, and cards
     trusted_with: >-
@@ -111,8 +110,9 @@ components:
       Putting reviewed files in place, root-owned in the VM and linked on the desktop, pointing the VM user's
       skills folder at that root-owned copy, and generating the memory worker's local API token without printing it
     limited_by: >-
-      The VM user being unable to change the installed copy, the guard suite rerunning, and the audit checking
-      desktop links. Gap: the installed commit is not recorded. Gap: the skills link sits in the VM user's own Claude
+      The VM user being unable to change the installed copy, the guard suite rerunning, the audit checking desktop
+      links, and both sides recording the installed commit, which the audit reports. Gap: the audit reads the VM's
+      pinned commit, not the one the running VM recorded. Gap: the skills link sits in the VM user's own Claude
       folder, so anything in the VM running as dev outside a Claude tool call, such as a plugin hook, a helper
       server, or a build script, can repoint it at a folder it controls, and sessions would load skills from there;
       managed deny rules and the Bash sandbox's write list stop only a session's own tools
@@ -237,8 +237,9 @@ boundaries:
     checks: >-
       Ruleset requires a PR, squash merges, and the shellcheck, test, syntax, and secrets checks, with no bypass;
       actions pinned to SHAs, read-only token, no pull_request_target; Taylor merges from Maple pinned to the
-      reviewed head commit, and VM tokens cannot merge. Gaps: 0 approvals are required; until Xena runs, card sessions
-      on the desktop merge PRs themselves, not pinned to the reviewed commit
+      reviewed head commit; until Xena runs, card sessions on the desktop also merge, only at the commit Taylor's
+      review was on; VM tokens cannot merge. Gaps: 0 approvals are required; those desktop sessions post as Taylor, so
+      a misled one could write the approving review itself
   - id: main-to-vm
     between: [install-script, vm-settings, vm-sessions]
     crosses: >-
@@ -246,9 +247,9 @@ boundaries:
       a skills link in the VM user's own Claude folder
     checks: >-
       The VM user cannot change the copied files, the install test checks the link's target and the Claude folder's
-      owner and mode, and the guard suite reruns after any dotclaude change. Gap: the installed commit is not
-      recorded, and anything running as dev outside a Claude tool call can repoint the skills link at a folder it
-      controls
+      owner and mode, the guard suite reruns after any dotclaude change, and both sides record the installed commit
+      and the audit reports it. Gap: the audit reads the VM's pinned commit, not the one the running VM recorded, and
+      anything running as dev outside a Claude tool call can repoint the skills link at a folder it controls
   - id: main-to-desktop
     between: [install-script, desktop-settings, desktop-claude]
     crosses: Symlinks into the main checkout, so whatever is checked out goes live, uncommitted edits included
@@ -318,7 +319,8 @@ build:
     install.sh desktop links ~/.claude to the main checkout, so changes go live at Taylor's git pull; the VM build
     runs install.sh vm, which copies files root-owned into /etc/claude-code and points the VM user's own
     ~/.claude/skills at that root-owned copy, so changes reach the VM only through a merged PR and a reinstall.
-    Gap: the installed commit is not recorded on either side
+    Both sides record the installed commit and the audit reports it. Gap: the audit reads the VM's pinned commit, not
+    the one the running VM recorded
   monitored: >-
     /audit and xena audit check desktop config drift and plugin and MCP drift; the guard suite reruns after any
     dotclaude change and nightly; each security pass reads this model from the PR's base commit and raises any edit

@@ -26,6 +26,14 @@ link() {
 	ln -s "$src" "$dst"
 }
 
+record_commit() {
+	local commit
+
+	commit=$(git -C "$repo" rev-parse HEAD)
+	printf '%s\n' "$commit" >"$1"
+	chmod 0644 "$1"
+}
+
 desktop() {
 	local skill
 
@@ -37,6 +45,8 @@ desktop() {
 	for skill in "${skills[@]}"; do
 		link "$repo/skills/$skill" "$claude_dir/skills/$skill"
 	done
+
+	record_commit "$claude_dir/dotclaude-commit"
 }
 
 vm() {
@@ -80,6 +90,8 @@ vm() {
 		"${as_owner[@]}" tee "$mem_settings.new" <<<"$mem_config" >/dev/null
 		"${as_owner[@]}" mv -f "$mem_settings.new" "$mem_settings"
 	fi
+
+	record_commit "$managed_dir/dotclaude-commit"
 }
 
 case "${1:-}" in

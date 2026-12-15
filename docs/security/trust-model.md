@@ -9,11 +9,10 @@ desktop sessions were agentic, and any change to the skill scripts is rated as i
 ## Assets
 
 - `desktop-guardrails`: the desktop settings that keep desktop Claude in prompt mode, with the sandbox, deny rules,
-  network allowlist, and push-to-main hook. Sandboxed Bash runs without a prompt. `git worktree remove`,
-  `git worktree prune`, and `git branch -D` run outside the sandbox only with git's hooks and file watcher off.
-  `gh pr merge` runs outside it only with `--repo` first, so it runs no local git. If lost, Claude on the desktop
-  gets Taylor's machine, logins, vault, and secrets store. Gap: the push-to-main hook never blocks, because grep
-  rejects its pattern.
+  network allowlist, and push-to-main hook. Sandboxed Bash runs without a prompt. Only `gh pr merge` runs outside the
+  sandbox, and only with `--repo` first, so it runs no local git. If lost, Claude on the desktop gets Taylor's
+  machine, logins, vault, and secrets store. Gap: the push-to-main hook never blocks, because grep rejects its
+  pattern.
 - `vm-exits`: the parts of the VM settings that open a path out of the VM, such as MCP servers, hooks, folders the
   desktop reads, connectors, and marketplaces. If lost, a VM session reaches the desktop, the full vault, or
   claude.ai connectors.
@@ -47,9 +46,10 @@ install script, the status bar, CI, and the Claude sessions on each side. Change
 through a merged PR.
 
 - `pr-to-main`: PRs from VM sessions and forks, then the merge. Checked by the main ruleset and its required checks,
-  pinned actions, a read-only token, and Taylor merging the reviewed commit from Maple. Gaps: 0 approvals are
-  required, and until Xena runs, card sessions on the desktop merge PRs themselves, not pinned to the reviewed commit.
-- `main-to-vm`: files copied root-owned into the VM, with skills reached through a skills link in the VM user's own Claude folder. The VM user cannot change the copied files, the install test checks the link's target and the Claude folder's owner and mode, and the guard suite reruns. Gap: the installed commit is not recorded, and anything running as the VM user outside a Claude tool call can repoint the skills link at a folder it controls.
+  pinned actions, a read-only token, and Taylor merging the reviewed commit from Maple. Until Xena runs, card sessions
+  on the desktop also merge, only at the commit Taylor's review was on. Gaps: 0 approvals are required, and those
+  sessions post to GitHub as Taylor, so a misled one could write the approving review itself.
+- `main-to-vm`: files copied root-owned into the VM, with skills reached through a skills link in the VM user's own Claude folder. The VM user cannot change the copied files, the install test checks the link's target and the Claude folder's owner and mode, the guard suite reruns, and both sides record the installed commit and the audit reports it. Gap: the audit reads the VM's pinned commit, not the one the running VM recorded, and anything running as the VM user outside a Claude tool call can repoint the skills link at a folder it controls.
 - `main-to-desktop`: symlinks into the main checkout. The audit reports local changes and unpushed commits.
 - `sessions-to-scripts`: finding JSON, card text, review threads, and scanned files. Checked by schema and length
   checks, card key patterns, summaries passed through files, and models read from the base commit. Gap: the Jira
@@ -80,15 +80,16 @@ Any part that runs Claude can be misled, so its trust is a best effort and its l
 - `instructions`: trusted with how every session behaves. Nothing enforces it; the VM wall, scoped tokens, and
   Maple's checks carry the weight.
 - `skills`: trusted with steering each card through the security pass and the PR without merging unapproved. Limited
-  by VM tokens that cannot merge, Maple's pinned merge, decisions kept in Maple, and models read from the base commit.
-  Gap: until Xena runs, card sessions on the desktop merge PRs themselves, not pinned to the reviewed commit. Gap:
-  applying finding decisions skips the security pass when nothing changed since the last pass reviewed the local
+  by VM tokens that cannot merge, Maple's pinned merge, card sessions on the desktop merging only at the commit
+  Taylor's review was on, decisions kept in Maple, and models read from the base commit. Gap: until
+  Xena runs, desktop card sessions post to GitHub as Taylor, so a misled one could write the approving review itself.
+  Gap: applying finding decisions skips the security pass when nothing changed since the last pass reviewed the local
   worktree, and it does not check the PR's head on GitHub.
 - `skill-scripts`: trusted with the VM tokens and with writing and filtering findings. Limited by the VM sandbox, narrow tokens, Maple's schema checks, decisions read only from the copy Maple pushes into the VM, which sessions' own tools cannot edit, and unit tests. Gap: a change that quietly drops findings is caught only by tests and review. Gap: until Xena runs, desktop card sessions run these scripts with Taylor's own Jira token.
 - `plugin-list`: trusted with naming the only outside code sessions run. Limited by the VM's marketplace list, the
   proxy allowlist, the audit, and the VM settings test on every PR. Gap: the desktop loads whatever is installed until
   the audit runs.
-- `install-script`: trusted with putting reviewed files in place, with creating the VM user's own Claude folder and a skills link into the root-owned copy, and with generating the memory worker's local API token without printing it. Limited by the root-owned VM copy, the guard suite, and the audit. Gap: the installed commit is not recorded. Gap: the skills link sits in the VM user's own Claude folder, so anything running as the VM user outside a Claude tool call, such as a plugin hook, a helper server, or a build script, can repoint it at a folder it controls, and sessions would load skills from there. Managed deny rules and the sandbox's write list stop only a session's own tools.
+- `install-script`: trusted with putting reviewed files in place, with creating the VM user's own Claude folder and a skills link into the root-owned copy, and with generating the memory worker's local API token without printing it. Limited by the root-owned VM copy, the guard suite, the audit, and both sides recording the installed commit, which the audit reports. Gap: the audit reads the VM's pinned commit, not the one the running VM recorded. Gap: the skills link sits in the VM user's own Claude folder, so anything running as the VM user outside a Claude tool call, such as a plugin hook, a helper server, or a build script, can repoint it at a folder it controls, and sessions would load skills from there. Managed deny rules and the sandbox's write list stop only a session's own tools.
 - `statusline`: trusted with drawing session data. Limited by being read-only with the session's own rights.
 - `ci`: trusted with running the checks on every PR. Limited by a read-only token, no secrets, and pinned actions.
 - `vm-sessions`: trusted with card work as a best effort. Limited by the VM wall, scoped short-lived tokens, no merge or approve, and managed deny rules that stop the file tools from writing instruction files and Claude folders beside the code. Gap: shell commands can still write those files, and the git hooks, git config, and loop files, because the Linux sandbox ignores the rules' wildcard paths. Gap: anything in the VM running as `dev` outside a Claude tool call can still write those files.
@@ -108,7 +109,7 @@ Any part that runs Claude can be misled, so its trust is a best effort and its l
 
 ## Build, Deploy, and Monitor
 
-Built with `make pre-pr` and GitHub Actions on every PR and push to main, with pinned actions and weekly Dependabot updates for actions; the gitleaks pin is not kept current. The desktop links to the main checkout and goes live at a pull; the VM copies files root-owned at build time and makes the VM user's own Claude folder with a skills link into that copy; neither records the installed commit. Watched by `/audit`, the plugin drift check, the guard suite, the security pass reading this model from the base commit, and the desktop command log.
+Built with `make pre-pr` and GitHub Actions on every PR and push to main, with pinned actions and weekly Dependabot updates for actions; the gitleaks pin is not kept current. The desktop links to the main checkout and goes live at a pull; the VM copies files root-owned at build time and makes the VM user's own Claude folder with a skills link into that copy; both record the installed commit and the audit reports it. Gap: the audit reads the VM's pinned commit, not the one the running VM recorded. Watched by `/audit`, the plugin drift check, the guard suite, the security pass reading this model from the base commit, and the desktop command log.
 
 ## Accepted Risks
 

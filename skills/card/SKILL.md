@@ -64,8 +64,9 @@ If rules 1 and 2 conflict, stop and ask the user.
      Security Pass step 2 lists for a `trust-model-update`, edit both `.maple/trust-model.yaml` and
      `docs/security/trust-model.md` in this PR, as "Apply Finding Decisions" step 2 describes for a
      `trust-model-update`: a new component gets both `trusted_with` and `limited_by` and a `## What We Trust` bullet.
-     Add only what the change needs, and list the update under Card impacts as a `- Trust model:` bullet. Never remove or narrow anything, add an
-     `accepted`, `overrides`, or `tracked` entry, or turn security off, unless the card asks.
+     Add only what the change needs, and list the update under Card impacts as a `- Trust model:` bullet. Never
+     remove or narrow anything, add an `accepted`, `overrides`, or `tracked` entry, or turn security off, unless the
+     card asks.
    - Put throwaway files, such as reference clones, in this session's scratchpad directory, never in the worktree.
 7. **Handle card problems.** A card may name an API, flag, or version that doesn't exist. Make the smallest change that still meets the card's goal and acceptance criteria. Record each one as a deviation: what the card said, what you did, and why.
 8. **Verify locally.**

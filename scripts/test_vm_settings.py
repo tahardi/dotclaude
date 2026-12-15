@@ -781,6 +781,62 @@ class TestVmSettings(unittest.TestCase):
         self.assertIn("$MAPLE_CLAUDE_LOGIN", text, "stopping on merges done in the VM")
         self.assertIn("scripts/approval.py <owner login>", text, "trusting a VM merge without Taylor's approval")
 
+    def test_card_skill_checks_the_owner_before_changing_anything(self):
+        # given
+        with open(CARD_SKILL) as f:
+            skill = f.read()
+        cases = [
+            ("reading the card", r"^1\. \*\*Read the card\.\*\*.*?(?=^2\. )", "Then run \"Owner Check\" before"),
+            ("applying decisions", r"^### Apply Finding Decisions\n.*?(?=^1\. )", "then run \"Owner Check\""),
+            ("syncing with main", r"^### Sync with Main\n.*?(?=^1\. )", "run \"Owner Check\""),
+            ("closing", r"^## Close\n.*?(?=^3\. )", "Then run \"Owner Check\""),
+            ("finding the PR", r"^gh pr list --head <branch>.*?$", ",author "),
+        ]
+
+        for name, pattern, want in cases:
+            with self.subTest(name):
+                # when
+                found = re.search(pattern, skill, re.M | re.S)
+
+                # then
+                self.assertIsNotNone(found, f"finding the step for {name}")
+                self.assertIn(want, found.group(0) if found else "", f"skipping the owner check when {name}")
+
+    def test_card_skill_keeps_card_text_out_of_commands(self):
+        # given
+        with open(CARD_SKILL) as f:
+            skill = f.read()
+        cases = [
+            ("the PR title", r"^   - Title: .*?(?=^   - Body)", '`--title "$(cat <file>)"`'),
+            ("the PR body", r"^   - Body: .*?(?=^     1\. )", "`--body-file <file>`"),
+            ("PR comments", r"^When a comment.*?(?=^$)", "`--body-file <file>`"),
+            ("replies", r"^When a comment.*?(?=^$)", "`-F body=@<file>`"),
+            ("the branch", r"^\*\*Finding a card's PR:\*\*.*?(?=^## )", "`^[A-Za-z0-9][A-Za-z0-9._/-]*$`"),
+            ("an empty branch", r"^\*\*Finding a card's PR:\*\*.*?(?=^## )", "never run it with an empty branch"),
+        ]
+
+        for name, pattern, want in cases:
+            with self.subTest(name):
+                # when
+                found = re.search(pattern, skill, re.M | re.S)
+
+                # then
+                self.assertIsNotNone(found, f"finding the step for {name}")
+                self.assertIn(want, found.group(0) if found else "", f"passing {name} unchecked")
+
+    def test_card_skill_edits_the_pr_body_from_a_file(self):
+        # given
+        with open(CARD_SKILL) as f:
+            skill = f.read()
+
+        # when
+        edits = re.findall(r"`gh pr edit[^`]*`", skill)
+
+        # then
+        self.assertTrue(edits)
+        for edit in edits:
+            self.assertIn("--body-file <file>", edit, f"passing the PR body inline in {edit}")
+
 
 if __name__ == "__main__":
     unittest.main()

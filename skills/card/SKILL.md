@@ -438,8 +438,8 @@ to decide. Severity is advisory: the pass never blocks the card, and it posts no
      - A `medium` entry with no verdict: prose saying the edit was not checked against the code, a `defense` telling
        Taylor to compare it with the change, and your own judgment as `recommend`, never `accept-risk`.
      - A `high` entry: prose saying in plain words what changed and that it loosens the review for later cards, since a
-       weaker model hides their findings, and the verdict's `recommend` as `recommend`, never a default
-       `accept-risk`. With no verdict, write your own judgment.
+       weaker model hides their findings, and the verdict's `recommend` as `recommend`, or your own judgment with no
+       verdict. Never suggest `accept-risk` for a `high` entry: replace it with `fix-now`.
 
    If it exits non-zero, tell the user what it printed, and add one `high`, `decide` finding with identity
    `{"kind": "code", "class": "trust-model-change", "file": ".maple/trust-model.yaml", "code": "model edits not

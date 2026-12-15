@@ -212,7 +212,7 @@ def check_visual(visual: dict) -> dict:
     if stops is not None:
         last = len(checked["path"]) - 1
         if not isinstance(stops, int) or isinstance(stops, bool) or not 1 <= stops <= last:
-            raise ValueError(f"visual fixStopsAfter is not a step number from 1 to {last}")
+            raise ValueError(f"fixStopsAfter is not a step number from 1 to {last}")
         checked["fixStopsAfter"] = stops
     return checked
 

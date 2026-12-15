@@ -640,7 +640,7 @@ class TestCheckVisual(unittest.TestCase):
                     f"a fixStopsAfter of {stops!r}",
                     {"path": [step()] * 3, "fixStopsAfter": stops},
                     None,
-                    "visual fixStopsAfter is not a step number from 1 to 2",
+                    "fixStopsAfter is not a step number from 1 to 2",
                 )
                 for stops in (3, 0, -1, 2.0, "2", True)
             ],
@@ -984,7 +984,7 @@ class TestMain(unittest.TestCase):
                 json.dumps([item(visual={"path": VISUAL["path"], "fixStopsAfter": 2})]),
                 None,
                 1,
-                "reading findings input: item 1 visual: visual fixStopsAfter is not a step number from 1 to 1\n",
+                "reading findings input: item 1 visual: fixStopsAfter is not a step number from 1 to 1\n",
                 None,
             ),
             (

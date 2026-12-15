@@ -642,8 +642,20 @@ class TestCheckVisual(unittest.TestCase):
                     None,
                     "visual fixStopsAfter is not a step number from 1 to 2",
                 )
-                for stops in (3, 0, "2", True)
+                for stops in (3, 0, -1, 2.0, "2", True)
             ],
+            (
+                "a fixStopsAfter of 1 on a two-step path is kept",
+                {"path": [step(), step()], "fixStopsAfter": 1},
+                {"path": [step(), step()], "fixStopsAfter": 1},
+                None,
+            ),
+            (
+                "a null fixStopsAfter is left out",
+                {"path": [step(), step()], "fixStopsAfter": None},
+                {"path": [step(), step()]},
+                None,
+            ),
             ("null parts", {"path": None, "reach": None}, None, "missing path"),
             (
                 "a visual with a map",

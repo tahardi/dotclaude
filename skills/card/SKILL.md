@@ -360,8 +360,9 @@ to decide. Severity is advisory: the pass never blocks the card, and it posts no
      - Each `actor` is who acts in that step, such as "a stranger on the internet" or "Taylor", in 40 characters or
        less. Maple does not show it, so the `step` sentence still names who acts.
      - `zone` is where the step happens, written as the heading Taylor reads, in 40 characters or less: "On your
-       desktop", "On GitHub", "In the VM", never a code name. Steps in the same place use the same words. A path
-       has 1 to 3 different places and never goes back to a place it left.
+       desktop", "On GitHub", "In the VM", never a code name. Taylor acting in Maple's window is "On your desktop".
+       Steps in the same place use the same words. A path has 1 to 3 different places and never goes back to a place
+       it left.
      - `fixStopsAfter` is the number of the last step that still happens once the recommended fix is in, from 1 to
        the number of steps minus 1. Maple shows "The fix stops it here" after that step. Leave it out only when the
        fix does not break the path.

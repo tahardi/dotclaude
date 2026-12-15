@@ -802,6 +802,25 @@ class TestVmSettings(unittest.TestCase):
                 self.assertIsNotNone(found, f"finding the step for {name}")
                 self.assertIn(want, found.group(0) if found else "", f"skipping the owner check when {name}")
 
+    def test_card_skill_keeps_card_text_out_of_commands(self):
+        # given
+        with open(CARD_SKILL) as f:
+            skill = f.read()
+        cases = [
+            ("the PR title", r"^   - Title: .*?(?=^   - Body)", '`--title "$(cat <file>)"`'),
+            ("the branch", r"^\*\*Finding a card's PR:\*\*.*?(?=^## )", "`^[A-Za-z0-9][A-Za-z0-9._/-]*$`"),
+            ("an empty branch", r"^\*\*Finding a card's PR:\*\*.*?(?=^## )", "never run it with an empty branch"),
+        ]
+
+        for name, pattern, want in cases:
+            with self.subTest(name):
+                # when
+                found = re.search(pattern, skill, re.M | re.S)
+
+                # then
+                self.assertIsNotNone(found, f"finding the step for {name}")
+                self.assertIn(want, found.group(0) if found else "", f"passing {name} unchecked")
+
 
 if __name__ == "__main__":
     unittest.main()

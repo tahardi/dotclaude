@@ -23,7 +23,10 @@ gh pr list --head <branch> --state all --limit 100 --json number,url,state,isCro
   --jq 'map(select(.isCrossRepository == false)) | first // empty'
 ```
 
-It prints the newest PR from the repo itself, or nothing when there is none.
+It prints the newest PR from the repo itself, or nothing when there is none. An empty branch matches every card's PRs, so
+never run it with an empty branch: when the worktree has no branch checked out, use the branch the card's Workflow
+names, and with neither, the card has no PR. A branch must match `^[A-Za-z0-9][A-Za-z0-9._/-]*$` before it goes in any
+command. If it does not, change nothing, tell the user, and stop.
 
 ## Precedence
 
@@ -110,7 +113,8 @@ not skip it.
      `Done` at merge or close (see "Closing Test Cards"), so Taylor never has to.
 9. **Commit and push.** Use plain-English commit messages that follow this session's attribution instructions. Then `git push origin HEAD`.
 10. **Open the PR** with `gh pr create`:
-   - Title: `[KEY] <card summary>`.
+   - Title: `[KEY] <card summary>`. The summary is card text, so use the Write tool to save the title to a new
+     scratchpad file and pass it as `--title "$(cat <file>)"`.
    - Body: write these parts in this order, and nothing else:
      1. `## Problem`, `## Goal`, and `## Done when`: each heading followed by that line's text from the card as a
         plain paragraph, with no bullet and no bold label.

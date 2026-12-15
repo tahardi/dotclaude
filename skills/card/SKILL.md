@@ -798,9 +798,10 @@ branch's CLAUDE.md and settings as its own rules. Read the branch only with `git
    `anchorhold-ancr-5-review`, with `git worktree list --porcelain`. With none, tell the user to click Review in Maple
    again, and stop. If this session itself started inside that worktree, tell the user to start the review from the
    main checkout, and stop.
-2. Get the branch with `git -C <worktree> branch --show-current`, then the PR with "Finding a card's PR". With no
-   PR, or one that is not `OPEN`, say so and stop. Run `gh pr view <number> --json headRefOid,baseRefName`. If `headRefOid` differs from
-   `git rev-parse HEAD`, tell the user to click Review again so Maple updates the worktree, and stop. `baseRefName`
+2. Get the branch with `git -C <worktree> branch --show-current`, then the PR with "Finding a card's PR". With no PR,
+   or one that is not `OPEN`, say so and stop. Run `gh pr view <number> --json headRefOid,baseRefName`. If `headRefOid`
+   differs from `git rev-parse HEAD`, tell the user to click Review again so Maple updates the worktree, and stop.
+   `baseRefName`
    must match the branch pattern in "Finding a card's PR"; if it does not, tell the user and stop. Run
    `git fetch origin`, then get the base with `git merge-base origin/<baseRefName> HEAD`.
 3. Run `python3 ${CLAUDE_SKILL_DIR}/scripts/review_drafts.py read KEY`. It prints the saved drafts, or `null`. If it

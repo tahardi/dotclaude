@@ -753,6 +753,20 @@ class TestVmSettings(unittest.TestCase):
         # then
         self.assertEqual(cleanup, [], "card skill still removes worktrees")
 
+    def test_card_skill_matches_claude_login_forms(self):
+        # given
+        with open(CARD_SKILL) as f:
+            skill = f.read()
+
+        # when
+        queries = re.findall(r"reviewThreads\(first[^`]*", skill)
+
+        # then
+        self.assertTrue(queries)
+        for query in queries:
+            self.assertIn("author{login __typename}", query, "matching a user who shares the App's name")
+        self.assertIn("`app/<name>`", skill, "missing the App login as gh pr view shows it")
+
     def test_card_skill_finishes_merges_by_claude_login(self):
         # given
         with open(CARD_SKILL) as f:

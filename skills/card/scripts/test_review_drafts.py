@@ -84,12 +84,18 @@ class TestParse(unittest.TestCase):
             ("error - absolute path", document(comments=[comment(path="/etc/passwd")]), "path is not relative"),
             ("error - .. path", document(comments=[comment(path="src/../../x")]), "path is not relative"),
             ("error - Windows ..\\ path", document(comments=[comment(path="src\\..\\x")]), "path is not relative"),
+            ("error - path over 4096 characters", document(comments=[comment(path="x" * 4097)]), "path is over 4096"),
             ("error - line 0", document(comments=[comment(line=0)]), "line is not a whole number of 1 or more"),
             ("error - line true", document(comments=[comment(line=True)]), "line is not a whole number of 1 or more"),
             ("error - empty body", document(comments=[comment(body="")]), "comment c1: body is empty"),
             (
                 "error - body over 4000 characters",
                 document(comments=[comment(body="x" * 4001)]),
+                "body is over 4000 characters",
+            ),
+            (
+                "error - body over the limit in emoji",
+                document(comments=[comment(body="😀" * 2001)]),
                 "body is over 4000 characters",
             ),
             ("error - kind other", document(comments=[comment(kind="other")]), "kind is not review or security"),
@@ -141,11 +147,12 @@ class TestMain(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
 
-    def run_main(self, *args: str, stdin: str = "") -> tuple[int, str, str]:
+    def run_main(self, *args: str, stdin: str | bytes = "") -> tuple[int, str, str]:
+        raw = stdin.encode() if isinstance(stdin, str) else stdin
         out, err, code = io.StringIO(), io.StringIO(), 0
         with (
             mock.patch("sys.argv", ["review_drafts.py", *args]),
-            mock.patch("sys.stdin", io.StringIO(stdin)),
+            mock.patch("sys.stdin", io.TextIOWrapper(io.BytesIO(raw), encoding="utf-8")),
             contextlib.redirect_stdout(out),
             contextlib.redirect_stderr(err),
         ):
@@ -182,6 +189,7 @@ class TestMain(unittest.TestCase):
             ("error - path as key", ("read", "../MPL-1"), "", 2, usage),
             ("error - unknown command", ("drop", KEY), "", 2, usage),
             ("error - invalid stdin", ("write", KEY), "{", 1, "reading review drafts: not valid JSON\n"),
+            ("error - stdin is not UTF-8", ("write", KEY), b"\xff", 1, "reading review drafts: not valid JSON\n"),
             (
                 "error - invalid document",
                 ("write", KEY),
@@ -199,22 +207,48 @@ class TestMain(unittest.TestCase):
                 self.assertEqual(got, (code, "", want))
                 self.assertFalse((self.folder / "reviews").exists())
 
-        with self.subTest("error - corrupt file"):
+    def test_main_file_errors(self):
+        file = self.folder / "reviews" / "MPL-1.json"
+        file.parent.mkdir()
+
+        with self.subTest("error - rejected write keeps the earlier drafts"):
             # given
-            (self.folder / "reviews").mkdir()
-            (self.folder / "reviews" / "MPL-1.json").write_text("{")
+            self.run_main("write", KEY, stdin=json.dumps(document()))
+
+            # when
+            got = self.run_main("write", KEY, stdin=json.dumps(document(comments=comments(51))))
+
+            # then
+            self.assertEqual(got, (1, "", "reading review drafts: more than 50 comments\n"))
+            self.assertEqual(json.loads(file.read_text()), document())
+
+        for name, content in [("error - corrupt file", b"{"), ("error - file is not UTF-8", b"\xff")]:
+            with self.subTest(name):
+                # given
+                file.write_bytes(content)
+
+                # when
+                got = self.run_main("read", KEY)
+
+                # then
+                self.assertEqual(got, (1, "", "reading review drafts: not valid JSON\n"))
+
+        with self.subTest("error - file is a folder"):
+            # given
+            file.unlink()
+            file.mkdir()
 
             # when
             got = self.run_main("read", KEY)
 
             # then
-            self.assertEqual(got, (1, "", "reading review drafts: not valid JSON\n"))
+            self.assertEqual(got, (1, "", "reading review drafts: MPL-1.json: Is a directory\n"))
 
         with self.subTest("error - folder is a file"):
             # given
-            (self.folder / "reviews" / "MPL-1.json").unlink()
-            (self.folder / "reviews").rmdir()
-            (self.folder / "reviews").write_text("")
+            file.rmdir()
+            file.parent.rmdir()
+            file.parent.write_text("")
 
             # when
             got = self.run_main("write", KEY, stdin=json.dumps(document()))

@@ -2,6 +2,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from typing import TextIO
 
 from findings import KEY, findings_path, save
 
@@ -9,6 +10,7 @@ VERSION = 1
 MAX_COMMENTS = 50
 MAX_TEXT = 4000
 MAX_ID = 20
+MAX_PATH = 4096
 HEAD = re.compile(r"\A[0-9a-f]{40}\Z")
 FIELDS = ("version", "card", "headSha", "summary", "comments")
 COMMENT_FIELDS = ("id", "path", "line", "body", "kind", "severity")
@@ -32,14 +34,18 @@ def check_fields(value: object, fields: tuple, where: str) -> None:
             raise ValueError(f"{where}: unknown field {name}")
 
 
-def check_text(value: object, limit: int | None, where: str) -> None:
+def maple_length(value: str) -> int:
+    return len(value.encode("utf-16-le", "surrogatepass")) // 2
+
+
+def check_text(value: object, limit: int, where: str) -> None:
     if not isinstance(value, str):
         raise ValueError(f"{where} is not text")
-    if limit is not None and len(value) > limit:
+    if maple_length(value) > limit:
         raise ValueError(f"{where} is over {limit} characters")
 
 
-def check_filled(value: object, limit: int | None, where: str) -> None:
+def check_filled(value: object, limit: int, where: str) -> None:
     check_text(value, limit, where)
     if not value:
         raise ValueError(f"{where} is empty")
@@ -50,7 +56,7 @@ def check_comment(comment: object, number: int) -> None:
     check_fields(comment, COMMENT_FIELDS, where)
     check_filled(comment["id"], MAX_ID, f"{where}: id")
     where = f"{READING}: comment {comment['id']}"
-    check_filled(comment["path"], None, f"{where}: path")
+    check_filled(comment["path"], MAX_PATH, f"{where}: path")
     if any(part in ("", ".", "..") for part in re.split(r"[/\\]", comment["path"])):
         raise ValueError(f"{where}: path is not relative")
     if type(comment["line"]) is not int or comment["line"] < 1:
@@ -86,9 +92,9 @@ def parse(data: object, key: str) -> dict:
     return data
 
 
-def load(text: str) -> object:
+def load(source: TextIO) -> object:
     try:
-        return json.loads(text)
+        return json.load(source)
     except ValueError as error:
         raise ValueError(f"{READING}: not valid JSON") from error
 
@@ -102,20 +108,18 @@ def write(key: str, data: object) -> dict:
 def read(key: str) -> dict | None:
     path = drafts_path(key)
     try:
-        text = path.read_text()
+        with path.open(encoding="utf-8") as file:
+            return parse(load(file), key)
     except FileNotFoundError:
         return None
     except OSError as error:
         raise ValueError(f"{READING}: {path.name}: {error.strerror or error}") from error
-    except UnicodeDecodeError as error:
-        raise ValueError(f"{READING}: not valid JSON") from error
-    return parse(load(text), key)
 
 
 def run(args: list) -> dict | None:
     if len(args) == 2 and KEY.match(args[1]):
         if args[0] == "write":
-            return write(args[1], load(sys.stdin.read()))
+            return write(args[1], load(sys.stdin))
         if args[0] == "read":
             return read(args[1])
     print(USAGE, file=sys.stderr)

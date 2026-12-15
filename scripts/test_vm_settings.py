@@ -753,6 +753,18 @@ class TestVmSettings(unittest.TestCase):
         # then
         self.assertEqual(cleanup, [], "card skill still removes worktrees")
 
+    def test_card_skill_finishes_merges_by_claude_login(self):
+        # given
+        with open(CARD_SKILL) as f:
+            skill = f.read()
+
+        # when
+        step = re.search(r"^1\. Run `gh pr view <number> --json mergedBy.*?(?=^2\. )", skill, re.M | re.S)
+
+        # then
+        self.assertIsNotNone(step, "finding the merger check")
+        self.assertIn("$MAPLE_CLAUDE_LOGIN", step.group(0) if step else "", "stopping on merges done in the VM")
+
 
 if __name__ == "__main__":
     unittest.main()

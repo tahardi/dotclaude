@@ -15,6 +15,8 @@ USAGE = """usage:
   python3 jira.py transition KEY STATUS   move card (e.g. "In Progress", "In Review")
   python3 jira.py comment KEY TEXT        add a plain-text comment (URLs become links)
   python3 jira.py assign KEY              assign to the token's user unless already assigned to them
+  python3 jira.py mine KEY                exit 0 when KEY is the token user's or unassigned, else exit 1 naming the
+                                          assignee
   python3 jira.py strike-blockers KEY     strike through Done blockers in the description's "Blocked by" line
   python3 jira.py open-siblings KEY       list cards in KEY's epic that are not Done
   python3 jira.py versions PROJECT        list the project's releases with their dates
@@ -309,6 +311,21 @@ def assign(key):
     print(f"{key} assigned to {me['displayName']}")
 
 
+def assignee_state(assignee, account_id):
+    if not assignee:
+        return "unassigned"
+    return "mine" if assignee["accountId"] == account_id else "other"
+
+
+def mine(key):
+    me = api("GET", "/rest/api/3/myself")
+    assignee = api("GET", f"/rest/api/3/issue/{key}?fields=assignee")["fields"].get("assignee")
+    state = assignee_state(assignee, me["accountId"])
+    if state == "other":
+        sys.exit(f"checking {key} assignee: assigned to {assignee.get('displayName') or 'someone else'}")
+    print(f"{key} is {'yours' if state == 'mine' else 'unassigned'}")
+
+
 def strike_text(node, keys):
     out = []
     pattern = re.compile("(" + "|".join(re.escape(k) for k in keys) + ")(?![0-9])")
@@ -546,6 +563,8 @@ def main():
         transition(key, args[2])
     elif cmd == "assign" and len(args) == 2:
         assign(key)
+    elif cmd == "mine" and len(args) == 2:
+        mine(key)
     elif cmd == "strike-blockers" and len(args) == 2:
         strike_blockers(key)
     elif cmd == "comment" and len(args) == 3:

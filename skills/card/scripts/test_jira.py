@@ -1,6 +1,22 @@
+import contextlib
+import io
 import unittest
+from unittest import mock
 
 import jira
+
+TAYLOR = {"accountId": "me-1", "displayName": "Taylor Hardin"}
+JAMES = {"accountId": "james-2", "displayName": "James Hardin"}
+
+
+def fake_api(assignee):
+    def api(method, path, body=None):
+        if (method, path) == ("GET", "/rest/api/3/myself"):
+            return TAYLOR
+        if (method, path) == ("GET", "/rest/api/3/issue/MPL-1?fields=assignee"):
+            return {"fields": {"assignee": assignee}}
+        raise AssertionError(f"unexpected call: {method} {path}")
+    return api
 
 
 class TestPickVersion(unittest.TestCase):
@@ -49,6 +65,60 @@ class TestPickVersion(unittest.TestCase):
                 self.assertIn("in XENA", str(raised.exception))
                 self.assertIn(count, str(raised.exception))
                 self.assertIn(listed, str(raised.exception))
+
+
+class TestAssigneeState(unittest.TestCase):
+    def test_assignee_state(self):
+        # given
+        cases = [
+            ("mine", TAYLOR, "mine"),
+            ("unassigned", None, "unassigned"),
+            ("someone else", JAMES, "other"),
+        ]
+
+        for name, assignee, want in cases:
+            with self.subTest(name):
+                # when
+                got = jira.assignee_state(assignee, "me-1")
+
+                # then
+                self.assertEqual(want, got)
+
+
+class TestMine(unittest.TestCase):
+    def test_mine(self):
+        # given
+        cases = [
+            ("own card", TAYLOR, "MPL-1 is yours\n"),
+            ("unassigned card", None, "MPL-1 is unassigned\n"),
+        ]
+
+        for name, assignee, want in cases:
+            with self.subTest(name), mock.patch.object(jira, "api", fake_api(assignee)):
+                out = io.StringIO()
+
+                # when
+                with contextlib.redirect_stdout(out):
+                    jira.mine("MPL-1")
+
+                # then
+                self.assertEqual(want, out.getvalue())
+
+    def test_mine_errors(self):
+        # given
+        cases = [
+            ("someone else's card", JAMES, "checking MPL-1 assignee: assigned to James Hardin"),
+            ("no display name", {"accountId": "james-2"}, "checking MPL-1 assignee: assigned to someone else"),
+        ]
+
+        for name, assignee, want in cases:
+            with self.subTest(name), mock.patch.object(jira, "api", fake_api(assignee)):
+                # when
+                with self.assertRaises(SystemExit) as raised:
+                    jira.mine("MPL-1")
+
+                # then
+                self.assertEqual(want, str(raised.exception))
 
 
 if __name__ == "__main__":

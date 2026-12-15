@@ -12,8 +12,9 @@ Implement the card named in the arguments, get it green locally and in CI, and l
 **Arguments:** `$ARGUMENTS`. The first word is the card key (`[A-Z]+-\d+`). If the second word is `force`, skip the blocker check. If the second word is `close`, skip the Workflow and run only "Close" below.
 
 **Jira helper:** `python3 ${CLAUDE_SKILL_DIR}/scripts/jira.py` with `get KEY`, `transition KEY STATUS`, `comment KEY TEXT`, `assign KEY`, `mine KEY`, `strike-blockers KEY`, `open-siblings KEY`, `versions PROJECT`, `update KEY [--add-labels a,b] [--fix-version V]`, `test-card PROJECT SUMMARY` (Markdown description on stdin), or `create PROJECT SUMMARY [--epic KEY] [--labels a,b] [--points N] [--fix-version V] [--blocked-by K1,K2] [--blocks K3]` (description on stdin). `--fix-version` takes a release name or a unique prefix of one, such as `1.0`; a card split out of another one takes that card's release. It reads credentials from `~/.config/jira/env`. Never print or echo that file.
-When a comment holds finding, card, or PR text, use the Write tool to save it to a new scratchpad file first and pass
-it as `"$(cat <file>)"`, so that text never goes on the command line itself.
+When a comment, PR body, or reply holds finding, card, or PR text, use the Write tool to save it to a new scratchpad
+file first, never a heredoc, so that text never goes on the command line itself. Pass the file as `"$(cat <file>)"` to
+`jira.py`, as `--body-file <file>` to `gh pr` commands, and as `-F body=@<file>` to `gh api` for a reply in a thread.
 
 **Finding a card's PR:** always use this command, with the card's branch. Never use `--limit 1` or drop the filter:
 anyone can open a PR from a fork with the same branch name, and it must never count as the card's PR.
@@ -115,7 +116,8 @@ not skip it.
 10. **Open the PR** with `gh pr create`:
    - Title: `[KEY] <card summary>`. The summary is card text, so use the Write tool to save the title to a new
      scratchpad file and pass it as `--title "$(cat <file>)"`.
-   - Body: write these parts in this order, and nothing else:
+   - Body: use the Write tool to save it to a new scratchpad file, and pass it as `--body-file <file>`. Write these
+     parts in this order, and nothing else:
      1. `## Problem`, `## Goal`, and `## Done when`: each heading followed by that line's text from the card as a
         plain paragraph, with no bullet and no bold label.
      2. `## Deviations from the card`: one or two short plain-English paragraphs saying at a high level what differs
@@ -279,8 +281,8 @@ them, so only real questions are left, and step 14 asks Taylor those before the 
 9. Run the reviewThreads query from "Review Round" step 1 and pipe its output to
    `python3 ${CLAUDE_SKILL_DIR}/scripts/review_notes.py open`. It prints each unresolved `**Reviewer fix:**` thread
    and exits 1 while any is left. Handle each one as in steps 5 to 7, then run it again. It must exit 0 before step 15.
-10. Update the PR body with `gh pr edit`: set `Agent review: N fixed, M questions`, and update the deviations and card
-    impacts.
+10. Update the PR body with `gh pr edit <number> --body-file <file>`: set `Agent review: N fixed, M questions`, and
+    update the deviations and card impacts.
 
 Agent Review runs once per card. Review Rounds do not repeat it.
 
@@ -309,7 +311,8 @@ Run this after every change pushed once the PR is open, so the hand-test steps s
    or costs money.
 2. For every other step, Post-merge ones included, check each path, command, flag, script, make target, test card
    key, and expected text against the branch.
-3. Rewrite every stale step in the format from step 8, and update the PR body with `gh pr edit`.
+3. Rewrite every stale step in the format from step 8, and update the PR body with
+   `gh pr edit <number> --body-file <file>`.
 
 ## Security Pass
 
@@ -491,8 +494,8 @@ to decide. Severity is advisory: the pass never blocks the card, and it posts no
    finding unfiltered and adds `"warning"`: report that warning at "Finish". If it exits 1 with
    `reading findings input:`, fix the data it names and run it again. On any other failure, tell the user what it
    printed and carry on: the pass never blocks.
-8. Run `gh pr edit` to update the deviations and the card impacts, as in Agent Review step 10. Leave that step's
-   `Agent review:` line as Agent Review set it; these fixes are not Agent Review findings.
+8. Run `gh pr edit <number> --body-file <file>` to update the deviations and the card impacts, as in Agent Review step
+   10. Leave that step's `Agent review:` line as Agent Review set it; these fixes are not Agent Review findings.
 9. List what you fixed (or "none") and "N findings need you", with N the number of `ids`, in the card comment, and
    report both at "Finish". When step 7 printed `"held"`, also list "H findings held back by earlier decisions".
    Write "1 finding needs you" when N is 1, as Maple does.
@@ -547,8 +550,8 @@ HEAD` as the start commit. The card's findings file is `<KEY>.json` in `$MAPLE_F
    model itself, and prints `{"added": N}`. It changes nothing when the worktree has no model. If N is above 0, commit
    with the message "Record finding decisions in the trust model". If it exits 1, tell the user what it printed and
    carry on.
-6. Run `gh pr edit` to update the deviations, as in Agent Review step 10. Then `git push origin HEAD`, run "Recheck
-   Needs Taylor", and watch CI as in Workflow step 12.
+6. Run `gh pr edit <number> --body-file <file>` to update the deviations, as in Agent Review step 10. Then
+   `git push origin HEAD`, run "Recheck Needs Taylor", and watch CI as in Workflow step 12.
 7. Use the Write tool to save one PR comment to a new scratchpad file. Its first line is
    `**Claude:** Security decisions:`, then one line per finding: its id, title, severity, decision, Taylor's reason
    (or "none"), and the short sha or new card key. A Fix now line also lists every place fixed as `<file>:<line>`,

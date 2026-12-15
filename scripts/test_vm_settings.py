@@ -808,6 +808,9 @@ class TestVmSettings(unittest.TestCase):
             skill = f.read()
         cases = [
             ("the PR title", r"^   - Title: .*?(?=^   - Body)", '`--title "$(cat <file>)"`'),
+            ("the PR body", r"^   - Body: .*?(?=^     1\. )", "`--body-file <file>`"),
+            ("PR comments", r"^When a comment.*?(?=^$)", "`--body-file <file>`"),
+            ("replies", r"^When a comment.*?(?=^$)", "`-F body=@<file>`"),
             ("the branch", r"^\*\*Finding a card's PR:\*\*.*?(?=^## )", "`^[A-Za-z0-9][A-Za-z0-9._/-]*$`"),
             ("an empty branch", r"^\*\*Finding a card's PR:\*\*.*?(?=^## )", "never run it with an empty branch"),
         ]
@@ -820,6 +823,19 @@ class TestVmSettings(unittest.TestCase):
                 # then
                 self.assertIsNotNone(found, f"finding the step for {name}")
                 self.assertIn(want, found.group(0) if found else "", f"passing {name} unchecked")
+
+    def test_card_skill_edits_the_pr_body_from_a_file(self):
+        # given
+        with open(CARD_SKILL) as f:
+            skill = f.read()
+
+        # when
+        edits = re.findall(r"`gh pr edit[^`]*`", skill)
+
+        # then
+        self.assertTrue(edits)
+        for edit in edits:
+            self.assertIn("--body-file <file>", edit, f"passing the PR body inline in {edit}")
 
 
 if __name__ == "__main__":

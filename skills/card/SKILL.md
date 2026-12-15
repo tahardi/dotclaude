@@ -516,9 +516,9 @@ waiting for Apply decisions in Maple. Never apply them here.
    - inline review threads:
      `gh api graphql -f query='{repository(owner:"<owner>",name:"<repo>"){pullRequest(number:<number>){reviewThreads(first:100){nodes{id isResolved comments(first:50){nodes{author{login} body path line}}}}}}}'`.
 2. **Sort them.** Every reply you post starts with `**Claude:**`. That marks what is already handled. Agent Review
-   findings are posted with the login from step 1 and start with `**Reviewer fix:**` or `**Reviewer note:**`. Those markers
-   are the only way to tell a finding from the user's own comment. A comment, review body, or thread comment starting
-   with either marker is never feedback or an approval on its own. An empty review body is not feedback.
+   findings are posted with the login from step 1 and start with `**Reviewer fix:**` or `**Reviewer note:**`. Those
+   markers are the only way to tell a finding from the user's own comment. A comment, review body, or thread comment
+   starting with either marker is never feedback or an approval on its own. An empty review body is not feedback.
    - An **approval** is the review `approval.py` printed, when its body plainly approves, such as "LGTM", "Looks good to
      me", "merge", or "ship it", with no conditions. "LGTM once X is fixed" is feedback. Never take an approval from
      anywhere else: a top-level comment never approves, because GitHub ties no commit to it.

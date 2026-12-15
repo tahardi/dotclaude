@@ -732,7 +732,8 @@ what was recorded for it, and report only those to the user. Skip the comment wh
 ### Sync with Main
 
 When Maple's prompt starts these steps, first run "Owner Check", with its PR step done in every worktree the prompt
-names, using that worktree's branch and repo. If any of them fails, sync none of them.
+names, or the card's worktree when it names none, using that worktree's branch and repo. If any of them fails, sync
+none of them.
 
 1. In the worktree, run `git fetch origin`, then `git merge-base --is-ancestor origin/main HEAD`. Exit 0 means the
    branch already has everything in main: skip the rest.

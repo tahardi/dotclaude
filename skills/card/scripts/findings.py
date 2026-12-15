@@ -1,3 +1,4 @@
+import contextlib
 import hashlib
 import json
 import os
@@ -460,16 +461,17 @@ def write(key: str, head: str, items: object, now: str, known: tuple[dict, dict]
     return result if known is None else {**result, "skipped": skipped}
 
 
-def save(path: Path, data: dict) -> None:
+def save(path: Path, data: dict, doing: str = "writing findings") -> None:
     temp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         temp.write_text(json.dumps(data, indent=2) + "\n")
         os.replace(temp, path)
     except OSError as error:
-        raise ValueError(f"writing findings: {path.name}: {error.strerror or error}") from error
+        raise ValueError(f"{doing}: {path.name}: {error.strerror or error}") from error
     finally:
-        temp.unlink(missing_ok=True)
+        with contextlib.suppress(OSError):
+            temp.unlink()
 
 
 def trusted_findings(key: str) -> list:

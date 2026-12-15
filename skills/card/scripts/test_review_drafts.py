@@ -1,0 +1,227 @@
+import contextlib
+import io
+import json
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import review_drafts
+
+KEY = "MPL-1"
+HEAD = "a" * 40
+
+
+def comment(**fields: object) -> dict:
+    return {
+        "id": "c1",
+        "path": "src/x.ts",
+        "line": 3,
+        "body": "Rename this so it says what it holds.",
+        "kind": "review",
+        "severity": None,
+        **fields,
+    }
+
+
+def security(**fields: object) -> dict:
+    return comment(**{"kind": "security", "severity": "high", **fields})
+
+
+def document(**fields: object) -> dict:
+    return {"version": 1, "card": KEY, "headSha": HEAD, "summary": "Looks close.", "comments": [comment()], **fields}
+
+
+def comments(count: int) -> list:
+    return [comment(id=f"c{number}") for number in range(1, count + 1)]
+
+
+class TestParse(unittest.TestCase):
+    def test_parse(self):
+        cases = [
+            ("happy path - one review comment", document()),
+            ("happy path - security comment with severity", document(comments=[security()])),
+            ("happy path - low severity security comment", document(comments=[security(severity="low")])),
+            ("happy path - empty summary and no comments", document(summary="", comments=[])),
+            ("happy path - exactly 50 comments", document(comments=comments(50))),
+            ("happy path - text at the limit", document(summary="x" * 4000, comments=[comment(body="x" * 4000)])),
+            ("happy path - dots inside a file name", document(comments=[comment(path="src/..x/a..b.ts")])),
+        ]
+        for name, data in cases:
+            with self.subTest(name):
+                # given
+                before = json.loads(json.dumps(data))
+
+                # when
+                got = review_drafts.parse(data, KEY)
+
+                # then
+                self.assertEqual(got, before)
+
+    def test_parse_errors(self):
+        no_line = {name: value for name, value in comment().items() if name != "line"}
+        cases = [
+            ("error - not an object", [], "not an object"),
+            ("error - unknown top-level field", document(extra=1), "unknown field extra"),
+            ("error - missing top-level field", {"version": 1}, "missing card"),
+            ("error - version 2", document(version=2), "version is not 1"),
+            ("error - version true", document(version=True), "version is not 1"),
+            ("error - card mismatch", document(card="MPL-2"), "card is MPL-2, not MPL-1"),
+            ("error - short headSha", document(headSha="abc"), "headSha is not a full commit"),
+            ("error - headSha is not text", document(headSha=1), "headSha is not a full commit"),
+            ("error - summary is not text", document(summary=None), "summary is not text"),
+            ("error - summary over 4000 characters", document(summary="x" * 4001), "summary is over 4000 characters"),
+            ("error - comments is not a list", document(comments={}), "comments is not a list"),
+            ("error - 51 comments", document(comments=comments(51)), "more than 50 comments"),
+            ("error - comment is not an object", document(comments=["x"]), "comment 1: not an object"),
+            ("error - missing comment field", document(comments=[no_line]), "comment 1: missing line"),
+            ("error - unknown comment field", document(comments=[comment(side="LEFT")]), "unknown field side"),
+            ("error - empty id", document(comments=[comment(id="")]), "comment 1: id is empty"),
+            ("error - id over 20 characters", document(comments=[comment(id="x" * 21)]), "id is over 20 characters"),
+            ("error - duplicate id", document(comments=[comment(), comment()]), "duplicate comment id c1"),
+            ("error - empty path", document(comments=[comment(path="")]), "comment c1: path is empty"),
+            ("error - absolute path", document(comments=[comment(path="/etc/passwd")]), "path is not relative"),
+            ("error - .. path", document(comments=[comment(path="src/../../x")]), "path is not relative"),
+            ("error - Windows ..\\ path", document(comments=[comment(path="src\\..\\x")]), "path is not relative"),
+            ("error - line 0", document(comments=[comment(line=0)]), "line is not a whole number of 1 or more"),
+            ("error - line true", document(comments=[comment(line=True)]), "line is not a whole number of 1 or more"),
+            ("error - empty body", document(comments=[comment(body="")]), "comment c1: body is empty"),
+            (
+                "error - body over 4000 characters",
+                document(comments=[comment(body="x" * 4001)]),
+                "body is over 4000 characters",
+            ),
+            ("error - kind other", document(comments=[comment(kind="other")]), "kind is not review or security"),
+            ("error - kind is not text", document(comments=[comment(kind=[])]), "kind is not review or security"),
+            (
+                "error - review comment with a severity",
+                document(comments=[comment(severity="low")]),
+                "severity is not null for a review comment",
+            ),
+            (
+                "error - security comment with a null severity",
+                document(comments=[security(severity=None)]),
+                "severity is not high, medium, or low",
+            ),
+            (
+                "error - security severity critical",
+                document(comments=[security(severity="critical")]),
+                "severity is not high, medium, or low",
+            ),
+        ]
+        for name, data, want in cases:
+            with self.subTest(name):
+                # when
+                with self.assertRaises(ValueError) as caught:
+                    review_drafts.parse(data, KEY)
+
+                # then
+                self.assertTrue(str(caught.exception).startswith("reading review drafts: "))
+                self.assertIn(want, str(caught.exception))
+
+
+class TestDraftsPath(unittest.TestCase):
+    def test_drafts_path(self):
+        # given
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, {"MAPLE_FINDINGS_DIR": folder}):
+            # when
+            got = review_drafts.drafts_path(KEY)
+
+            # then
+            self.assertEqual(got, Path(folder) / "reviews" / "MPL-1.json")
+
+
+class TestMain(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.folder = Path(temp.name)
+        env = mock.patch.dict(os.environ, {"MAPLE_FINDINGS_DIR": temp.name})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def run_main(self, *args: str, stdin: str = "") -> tuple[int, str, str]:
+        out, err, code = io.StringIO(), io.StringIO(), 0
+        with (
+            mock.patch("sys.argv", ["review_drafts.py", *args]),
+            mock.patch("sys.stdin", io.StringIO(stdin)),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(err),
+        ):
+            try:
+                review_drafts.main()
+            except SystemExit as stop:
+                code = stop.code
+        return code, out.getvalue(), err.getvalue()
+
+    def test_main(self):
+        # given
+        file = self.folder / "reviews" / "MPL-1.json"
+        newer = document(comments=comments(2))
+
+        # when
+        wrote = self.run_main("write", KEY, stdin=json.dumps(document()))
+        read = self.run_main("read", KEY)
+        rewrote = self.run_main("write", KEY, stdin=json.dumps(newer))
+        missing = self.run_main("read", "MPL-2")
+
+        # then
+        self.assertEqual((wrote[0], json.loads(wrote[1])), (0, {"comments": 1}))
+        self.assertEqual((read[0], json.loads(read[1])), (0, document()))
+        self.assertEqual((rewrote[0], json.loads(rewrote[1])), (0, {"comments": 2}))
+        self.assertEqual(missing, (0, "null\n", ""))
+        self.assertEqual(json.loads(file.read_text()), newer)
+        self.assertEqual(list(file.parent.iterdir()), [file])
+
+    def test_main_errors(self):
+        usage = review_drafts.USAGE + "\n"
+        cases = [
+            ("error - no arguments", (), "", 2, usage),
+            ("error - bad key", ("write", "mpl-1"), json.dumps(document()), 2, usage),
+            ("error - path as key", ("read", "../MPL-1"), "", 2, usage),
+            ("error - unknown command", ("drop", KEY), "", 2, usage),
+            ("error - invalid stdin", ("write", KEY), "{", 1, "reading review drafts: not valid JSON\n"),
+            (
+                "error - invalid document",
+                ("write", KEY),
+                json.dumps(document(comments=[comment(path="../x")])),
+                1,
+                "reading review drafts: comment c1: path is not relative\n",
+            ),
+        ]
+        for name, args, stdin, code, want in cases:
+            with self.subTest(name):
+                # when
+                got = self.run_main(*args, stdin=stdin)
+
+                # then
+                self.assertEqual(got, (code, "", want))
+                self.assertFalse((self.folder / "reviews").exists())
+
+        with self.subTest("error - corrupt file"):
+            # given
+            (self.folder / "reviews").mkdir()
+            (self.folder / "reviews" / "MPL-1.json").write_text("{")
+
+            # when
+            got = self.run_main("read", KEY)
+
+            # then
+            self.assertEqual(got, (1, "", "reading review drafts: not valid JSON\n"))
+
+        with self.subTest("error - folder is a file"):
+            # given
+            (self.folder / "reviews" / "MPL-1.json").unlink()
+            (self.folder / "reviews").rmdir()
+            (self.folder / "reviews").write_text("")
+
+            # when
+            got = self.run_main("write", KEY, stdin=json.dumps(document()))
+
+            # then
+            self.assertEqual(got, (1, "", "writing review drafts: MPL-1.json: File exists\n"))
+
+
+if __name__ == "__main__":
+    unittest.main()

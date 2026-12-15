@@ -31,6 +31,9 @@ desktop sessions were agentic, and any change to the skill scripts is rated as i
   scripts, and CI, and through PRs on dotclaude every part of the config, which takes effect only once Taylor merges.
   It also reaches Maple, which reads the hook events and finding files it writes. It reaches the VM's saved memory, which it reads at start but cannot write with its own tools. It reaches the lesson session, because every VM session can write the lesson folder through the vault gateway.
 - `public-reader`: anyone on the internet, who can read the public repo and open fork PRs. Reaches CI only.
+- `collaborator`: someone with push access to a repo Taylor shares, or anyone who took over their account. The session
+  that reviews their PR reads their text, so it can try to steer that session. Reaches the VM sessions, desktop Claude,
+  the skills and their scripts, and Maple.
 - `malicious-upstream`: a bad plugin, marketplace, GitHub Action, or the gitleaks module. Plugin code runs inside
   sessions, so it reaches what they reach, plus desktop Claude, CI, and Maple. On the desktop, plugin hooks and helper
   servers run as Taylor outside the sandbox.
@@ -56,6 +59,10 @@ through a merged PR.
   helper has no request timeout.
 - `maple-to-scripts`: Taylor's decisions. Only Maple records them, and the copy the VM's scripts read is written only by Maple over SSH. A session's own tools are refused on that copy by the managed deny rule, and the Bash sandbox has never granted its folder, and the managed settings pin the scripts to that folder. The scripts read decisions only from the folder the root-owned managed settings pin, or the built-in default where none is pinned, and refuse any other, so the folder variable cannot be aimed elsewhere. Gap: anything in the VM running as `dev` outside a Claude tool call can still rewrite the copy, because the folder is in `dev`'s home.
 - `scripts-to-maple`: finding files. Maple schema-checks, caps, and shows them as text.
+- `collaborator-pr-to-review`: a collaborator's PR, branch, and card text, read by a review session, and the draft
+  comments it saves for Maple. The review steps treat the PR as data, never run its code, and write only the drafts
+  file, and the drafts script checks fields, relative paths, lengths, and a 50-comment cap. Gap: nothing enforces the
+  read-only steps, so a misled review session can do whatever its tokens and sandbox allow.
 - `vm-lessons-to-desktop`: lesson notes, the glossary, and learning records written through the vault gateway. The gateway stamps the VM mark and keeps Maple's frontmatter; Maple matches lesson paths to a pattern, shows links only from an allowlist, and schema-checks lesson blocks. Desktop lesson runs refuse VM-marked notes.
 - `vm-exits`: the vault socket and the hook events file. Checked by managed-only hooks, permissions, and MCP servers,
   connectors off, and allowed marketplaces only.

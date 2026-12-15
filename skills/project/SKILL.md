@@ -145,7 +145,8 @@ labels yourself.
 
 A card for another repo sets its own `"repo"`, and its own `"setup"` and `"pre_pr"` when they differ. Set `"setup"`, a
 sentence such as "Run `<command>` first.", only for a command the repo's README asks for before its pre-PR command.
-Leave it out when that command installs dependencies itself.
+Leave it out when that command installs dependencies itself, or set it to `""` on a card whose manifest sets one its
+repo does not need.
 
 `future` holds cards that must exist but are not refined yet; they get `needs-refinement` for `/refine`. Every
 requirement in the spec must be cited by a card section or a future card, or `check` fails. Size the sprint to the

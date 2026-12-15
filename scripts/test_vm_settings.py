@@ -763,7 +763,9 @@ class TestVmSettings(unittest.TestCase):
 
         # then
         self.assertIsNotNone(step, "finding the merger check")
-        self.assertIn("$MAPLE_CLAUDE_LOGIN", step.group(0) if step else "", "stopping on merges done in the VM")
+        text = step.group(0) if step else ""
+        self.assertIn("$MAPLE_CLAUDE_LOGIN", text, "stopping on merges done in the VM")
+        self.assertIn("scripts/approval.py <owner login>", text, "trusting a VM merge without Taylor's approval")
 
 
 if __name__ == "__main__":

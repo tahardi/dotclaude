@@ -46,6 +46,8 @@ class TestParse(unittest.TestCase):
             ("happy path - empty summary and no comments", document(summary="", comments=[])),
             ("happy path - exactly 50 comments", document(comments=comments(50))),
             ("happy path - text at the limit", document(summary="x" * 4000, comments=[comment(body="x" * 4000)])),
+            ("happy path - path at the limit", document(comments=[comment(path="x" * 4096)])),
+            ("happy path - emoji at the limit", document(comments=[comment(body="😀" * 2000)])),
             ("happy path - dots inside a file name", document(comments=[comment(path="src/..x/a..b.ts")])),
         ]
         for name, data in cases:

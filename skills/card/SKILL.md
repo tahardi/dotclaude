@@ -828,9 +828,9 @@ settings. Never run, build, install, or test its code.
      moved, and drop the rest. Drop a new comment that repeats a kept one, and give new comments ids no earlier draft
      used.
    - Keep at most 50 comments: past that, keep the first 50 in this order and add the rest to `summary` as
-     `path:line: text` lines: high then medium security, review comments with bugs first, then low security. A `body` and the
-     `summary` are each 4000 characters or less. When the `summary` would pass that, leave out its least important
-     lines and end it with how many were left out.
+     `path:line: text` lines: high then medium security, review comments with bugs first, then low security. A `body`
+     and the `summary` are each 4000 characters or less. When the `summary` would pass that, leave out its least
+     important lines and end it with how many were left out.
 7. Run `python3 ${CLAUDE_SKILL_DIR}/scripts/review_drafts.py write KEY < <file>`. It prints `{"comments": N}`. If it
    exits 1, fix the data it names and run it again.
 8. Report a numbered list with one line per draft, `[Security <severity>] path:line: <first sentence>` or

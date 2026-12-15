@@ -444,6 +444,18 @@ class TestVmSettings(unittest.TestCase):
         # then
         self.assertEqual(results, cases)
 
+    def test_claude_login(self):
+        # given
+        vm = read_json(VM_MANAGED)
+        desktop = read_json(DESKTOP)
+
+        # when
+        login = vm["env"].get("MAPLE_CLAUDE_LOGIN", "")
+
+        # then
+        self.assertRegex(login, r"^[a-z0-9-]+\[bot\]$")
+        self.assertNotIn("MAPLE_CLAUDE_LOGIN", desktop.get("env", {}))
+
     def test_vm_managed_mcp(self):
         # given
         path = VM_MANAGED_MCP

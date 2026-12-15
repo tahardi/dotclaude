@@ -20,7 +20,8 @@
     "NODE_USE_ENV_PROXY": "1",
     "CARGO_HOME": "/home/dev/.cache/claude-cargo",
     "MAPLE_HOOKS_FILE": "/home/dev/.xena/hooks.jsonl",
-    "MAPLE_DECISIONS_DIR": "/home/dev/.local/state/maple/decisions"
+    "MAPLE_DECISIONS_DIR": "/home/dev/.local/state/maple/decisions",
+    "MAPLE_CLAUDE_LOGIN": "xena-tahardi[bot]"
   },
   "disableClaudeAiConnectors": true,
   "syncClaudeAiPlugins": false,

@@ -203,10 +203,18 @@ def check_visual(visual: dict) -> dict:
         raise ValueError("is not an object")
     if "map" in visual:
         raise ValueError(MAP_GONE)
-    for name in ("path", "reach"):
-        if visual.get(name) is None:
-            raise ValueError(f"missing {name}")
-    return {"path": path_of(visual["path"]), "reach": reach_of(visual["reach"])}
+    if visual.get("path") is None:
+        raise ValueError("missing path")
+    checked = {"path": path_of(visual["path"])}
+    if visual.get("reach") is not None:
+        checked["reach"] = reach_of(visual["reach"])
+    stops = visual.get("fixStopsAfter")
+    if stops is not None:
+        last = len(checked["path"]) - 1
+        if not isinstance(stops, int) or isinstance(stops, bool) or not 1 <= stops <= last:
+            raise ValueError(f"fixStopsAfter is not a step number from 1 to {last}")
+        checked["fixStopsAfter"] = stops
+    return checked
 
 
 def one_of(value: object, name: str, allowed: tuple) -> str:

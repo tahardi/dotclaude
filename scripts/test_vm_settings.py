@@ -444,6 +444,18 @@ class TestVmSettings(unittest.TestCase):
         # then
         self.assertEqual(results, cases)
 
+    def test_claude_login(self):
+        # given
+        vm = read_json(VM_MANAGED)
+        desktop = read_json(DESKTOP)
+
+        # when
+        login = vm["env"].get("MAPLE_CLAUDE_LOGIN", "")
+
+        # then
+        self.assertRegex(login, r"^[a-z0-9-]+\[bot\]$")
+        self.assertNotIn("MAPLE_CLAUDE_LOGIN", desktop.get("env", {}))
+
     def test_vm_managed_mcp(self):
         # given
         path = VM_MANAGED_MCP
@@ -740,6 +752,34 @@ class TestVmSettings(unittest.TestCase):
 
         # then
         self.assertEqual(cleanup, [], "card skill still removes worktrees")
+
+    def test_card_skill_matches_claude_login_forms(self):
+        # given
+        with open(CARD_SKILL) as f:
+            skill = f.read()
+
+        # when
+        queries = re.findall(r"reviewThreads\(first[^`]*", skill)
+
+        # then
+        self.assertTrue(queries)
+        for query in queries:
+            self.assertIn("author{login __typename}", query, "matching a user who shares the App's name")
+        self.assertIn("`app/<name>`", skill, "missing the App login as gh pr view shows it")
+
+    def test_card_skill_finishes_merges_by_claude_login(self):
+        # given
+        with open(CARD_SKILL) as f:
+            skill = f.read()
+
+        # when
+        step = re.search(r"^1\. Run `gh pr view <number> --json mergedBy.*?(?=^2\. )", skill, re.M | re.S)
+
+        # then
+        self.assertIsNotNone(step, "finding the merger check")
+        text = step.group(0) if step else ""
+        self.assertIn("$MAPLE_CLAUDE_LOGIN", text, "stopping on merges done in the VM")
+        self.assertIn("scripts/approval.py <owner login>", text, "trusting a VM merge without Taylor's approval")
 
 
 if __name__ == "__main__":

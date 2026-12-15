@@ -64,7 +64,7 @@ If rules 1 and 2 conflict, stop and ask the user.
      Security Pass step 2 lists for a `trust-model-update`, edit both `.maple/trust-model.yaml` and
      `docs/security/trust-model.md` in this PR, as "Apply Finding Decisions" step 2 describes for a
      `trust-model-update`: a new component gets both `trusted_with` and `limited_by` and a `## What We Trust` bullet.
-     Add only what the change needs, and list the update under Card impacts. Never remove or narrow anything, add an
+     Add only what the change needs, and list the update under Card impacts as a `- Trust model:` bullet. Never remove or narrow anything, add an
      `accepted`, `overrides`, or `tracked` entry, or turn security off, unless the card asks.
    - Put throwaway files, such as reference clones, in this session's scratchpad directory, never in the worktree.
 7. **Handle card problems.** A card may name an API, flag, or version that doesn't exist. Make the smallest change that still meets the card's goal and acceptance criteria. Record each one as a deviation: what the card said, what you did, and why.
@@ -269,7 +269,8 @@ make other cards wrong or show missing work.
    `jira.py open-siblings KEY` for the other open cards in the epic (read any that mention what changed).
 3. For each card that would now be wrong, write one bullet: `- <OTHER KEY>: <exact change, e.g. "use parseFoo(text)
    not parseFoo(text, opts)">`. For missing work, write `- New card: <summary> (epic <KEY>, blocked by <keys>, blocks
-   <keys>, <points> pts): <what it covers>`.
+   <keys>, <points> pts): <what it covers>`. For a trust model update from Workflow step 6, write
+   `- Trust model: <what was added>`.
 4. Put the bullets in the PR's "Card impacts" section, or "None". Add the opt-in triage bullets from "Trust Model"
    unchanged. Do not change other cards now. They are applied at merge, after the user has reviewed them.
 
@@ -295,7 +296,7 @@ to decide. Severity is advisory: the pass never blocks the card, and it posts no
    `python3 ~/.claude/skills/card/scripts/trust_model.py base <base>`. It prints `{"optedIn": true}` when both
    `.maple/trust-model.yaml` and `.maple/security.yaml` exist at the base and security is enabled. It adds a
    `"warning"` when the model cannot be read; the pass then runs unfiltered, and Finish reports the warning. When
-   opted in, read the model with `git -C <worktree> show <base>:.maple/trust-model.yaml`. Then run step 6's
+   opted in, read the model with `git -C <worktree> show <base>:.maple/trust-model.yaml`. Opted in or not, run step 6's
    `trust_model.py diff KEY --base <base>` from the worktree and keep its entries for step 2 and step 6, and save the
    branch's model diff with `git -C <worktree> diff <base> -- .maple/ docs/security/trust-model.md`.
 2. Start one `general-purpose` subagent. It has none of this session's context, so give it the repo, PR number,
@@ -410,16 +411,17 @@ to decide. Severity is advisory: the pass never blocks the card, and it posts no
      the user the pass stopped on CI, and stop. Steps 8 and 9 do not run.
 5. If step 4 pushed anything, run the subagent once more over the whole diff, so its own fixes get reviewed. Give it
    the titles of every round-1 finding, fixed and `decide` alike, and ask for new findings only. Drop any finding that
-   repeats a round-1 title, and treat the rest as `decide`. Never run the subagent more than twice in one Security
-   Pass.
-6. Raise every edit to the model files. Step 1 ran
-   `python3 ~/.claude/skills/card/scripts/trust_model.py diff KEY --base <base>` from the worktree. If step 4 pushed
-   anything, run it again now. It prints
+   repeats a round-1 title, and treat the rest as `decide`. First rerun step 1's `trust_model.py diff` and branch
+   model diff, and give it their entries for fresh verdicts as in step 2, which replace the round-1 verdicts. Never
+   run the subagent more than twice in one Security Pass.
+6. Raise every edit to the model files, using the entries from
+   `python3 ~/.claude/skills/card/scripts/trust_model.py diff KEY --base <base>` as last run in step 1 or step 5. It
+   prints
    `[{"file", "lines"}]`: the lines changed in the three model files between the base and the latest commit that are
    not entries recorded from this card's decisions. When the base has no model, it lists every accepted risk, severity
    override, and tracked entry in the new model instead. It also lists each model file with uncommitted changes, with
    the one line `uncommitted changes`. Turn each entry it lists into one `decide` finding, using the subagent's
-   verdict for the same file and lines, and `mismatch` when there is none:
+   verdict for the same file and lines:
    - identity `{"kind": "code", "class": "trust-model-change", "file": <file>, "code": <its lines joined by newlines>}`,
      `line` `null`, `sources` `["security-pass"]`, chips `["bypasses-access"]`;
    - severity `high` when the edit removes or narrows anything, adds an `accepted`, `overrides`, or `tracked` entry, or
@@ -432,6 +434,8 @@ to decide. Severity is advisory: the pass never blocks the card, and it posts no
        `recommend` `{"decision": "accept-risk", "why": "The model update matches the code."}`.
      - A `medium` entry that is a `mismatch`: prose saying what is wrong, a `defense` saying how to correct the edit,
        and `recommend` `fix-now`.
+     - A `medium` entry with no verdict: prose saying the edit was not checked against the code, a `defense` telling
+       Taylor to compare it with the change, and your own judgment as `recommend`, never `accept-risk`.
      - A `high` entry: prose saying in plain words what changed and that it loosens the review for later cards, since a
        weaker model hides their findings, and the verdict's `recommend` as `recommend`, never a default
        `accept-risk`. With no verdict, write your own judgment.
@@ -609,7 +613,8 @@ waiting for Apply decisions in Maple. Never apply them here.
 ### Applying Card Impacts
 
 Read the "Card impacts" section from the merged PR body (`gh pr view <number> --json body`). It is final: the user
-reviewed it with the code.
+reviewed it with the code. Skip each `- Trust model:` bullet: the edit is already in the merged PR, so list it only in
+the step 4 comment.
 
 1. **Changes to existing cards:** for each one, use the Write tool to save
    `Card impact from KEY (<PR url>): <the change>` to a new scratchpad file, never a heredoc, then run

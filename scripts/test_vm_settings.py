@@ -299,6 +299,38 @@ class TestVmSettings(unittest.TestCase):
                 if want == 2:
                     self.assertIn("Blocked", result.stderr)
 
+    def test_desktop_push_hook_blocks_pushes_to_main(self):
+        # given
+        groups = read_json(DESKTOP)["hooks"]["PreToolUse"]
+        command = next(
+            h["command"] for g in groups if g["matcher"] == "Bash" for h in g["hooks"] if "push" in h["command"]
+        )
+        cases = [
+            ("git push origin main", 2),
+            ("git push origin master", 2),
+            ("git push origin HEAD:main", 2),
+            ("git push origin +main", 2),
+            ("git push origin feature/main-menu", 0),
+            ("git push origin HEAD", 0),
+            ("git status", 0),
+        ]
+
+        for cmd, want in cases:
+            with self.subTest(cmd):
+                payload = {"tool_input": {"command": cmd}}
+
+                # when
+                result = subprocess.run(
+                    ["sh", "-c", command],
+                    input=json.dumps(payload),
+                    capture_output=True,
+                    text=True,
+                )
+
+                # then
+                self.assertEqual(result.returncode, want, result.stderr)
+                self.assertNotIn("grep:", result.stderr)
+
     def test_hook_commands_append_events(self):
         # given
         payload = {

@@ -28,6 +28,31 @@ def read_lines(path):
 
 
 class TestSkillPaths(unittest.TestCase):
+    def test_patterns(self):
+        cases = [
+            (
+                AUDIT_HOME_PATH,
+                "run `python3 ~/.claude/skills/card/scripts/jira.py list`",
+                "~/.claude/skills/card/scripts",
+            ),
+            (AUDIT_HOME_PATH, "and `~/.claude/skills/*` are symlinks", None),
+            (AUDIT_HOME_PATH, "except `~/.claude/skills/obsidian-notes`, which", None),
+            (AUDIT_HOME_PATH, "Confirm `~/.claude/CLAUDE.md` is a symlink", None),
+            (SKILL_DIR_PATH, "run `python3 ${CLAUDE_SKILL_DIR}/scripts/jira.py get`", "scripts/jira.py"),
+            (SKILL_DIR_PATH, "run `python3 <skill-dir>/scripts/jira.py get`", "scripts/jira.py"),
+            (SKILL_DIR_PATH, "copy `${CLAUDE_SKILL_DIR}/../card/trust-model/` here", "../card/trust-model/"),
+        ]
+        for pattern, line, want in cases:
+            with self.subTest(line=line):
+                # given
+                match = pattern.search(line)
+
+                # when
+                got = None if match is None else (match.group(1) if pattern.groups else match.group(0))
+
+                # then
+                self.assertEqual(got, want)
+
     def test_no_home_claude_paths(self):
         for path in skill_files():
             with self.subTest(file=relative(path)):

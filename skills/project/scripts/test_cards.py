@@ -189,7 +189,7 @@ class TestDescribe(unittest.TestCase):
         # given
         rows = {r["id"]: r for r in card_map(MANIFEST, PLAN)}
         keys = {"T-S1": "HALO-11", "T-S2": "HALO-12", "T-S3": "HALO-13", "T-S4": "HALO-14"}
-        row = {**rows["T-S2"], "repo": "maple", "pre_pr": "npm run pre-pr", "setup": "Run `npm ci` first."}
+        row = {**rows["T-S2"], "repo": "maple", "pre_pr": "npm run pre-pr", "setup": "Run `make tools` first."}
 
         # when
         got = describe(MANIFEST, PLAN, row, keys)
@@ -198,7 +198,7 @@ class TestDescribe(unittest.TestCase):
         self.assertIn("git -C ~/Documents/code/maple fetch origin", got)
         self.assertIn("~/Documents/code/wts/maple-halo-12-server-skeleton", got)
         self.assertIn("`npm run pre-pr` from the worktree root", got)
-        self.assertIn("Never commit to `main`. Run `npm ci` first.", got)
+        self.assertIn("Never commit to `main`. Run `make tools` first.", got)
 
 
 if __name__ == "__main__":

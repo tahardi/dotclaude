@@ -132,7 +132,6 @@ labels yourself.
   "plan_ref": "Obsidian vault `Projects/Halo/Implementation Plan.md`",
   "spec": "<scratchpad>/spec.md",
   "repo": "halo",
-  "setup": "Run `npm ci` first.",
   "pre_pr": "make pre-pr",
   "epics": [{"id": "S", "name": "Project Setup", "description": "Repo, CI, and the shared contract."}],
   "cards": [
@@ -144,7 +143,10 @@ labels yourself.
 }
 ```
 
-A card for another repo sets its own `"repo"`, and its own `"setup"` and `"pre_pr"` when they differ.
+A card for another repo sets its own `"repo"`, and its own `"setup"` and `"pre_pr"` when they differ. Set `"setup"`, a
+sentence such as "Run `<command>` first.", only for a command the repo's README asks for before its pre-PR command.
+Leave it out when that command installs dependencies itself, or set it to `""` on a card whose manifest sets one its
+repo does not need.
 
 `future` holds cards that must exist but are not refined yet; they get `needs-refinement` for `/refine`. Every
 requirement in the spec must be cited by a card section or a future card, or `check` fails. Size the sprint to the

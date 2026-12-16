@@ -189,6 +189,11 @@ attackers:
       Anyone on the internet, who can read the whole public config, this model, and past findings, and can open fork
       PRs and post comments
     reaches: [ci]
+  - id: collaborator
+    who: >-
+      Someone with push access to a repo Taylor shares, or anyone who took over their account. Their PR and branch are
+      read by the session that reviews it, so their text can try to steer it
+    reaches: [vm-sessions, desktop-claude, skills, skill-scripts, maple]
   - id: malicious-upstream
     who: >-
       A bad plugin release, plugin marketplace, GitHub Action, or the gitleaks Go module; plugin code runs inside
@@ -269,6 +274,14 @@ boundaries:
     between: [skill-scripts, maple]
     crosses: Finding files that Maple reads and shows
     checks: Maple schema-checks and caps them and draws them as text
+  - id: collaborator-pr-to-review
+    between: [vm-sessions, desktop-claude, skill-scripts, maple]
+    crosses: >-
+      A collaborator's PR, branch, and card text, read by a review session, and the draft comments it saves for Maple
+    checks: >-
+      The review steps treat the PR as data, never run its code, and write only the drafts file; the drafts script
+      checks fields, relative paths, lengths, and a 50-comment cap. Gap: nothing enforces the read-only steps, so a
+      misled review session can do whatever its tokens and sandbox allow
   - id: vm-lessons-to-desktop
     between: [vm-sessions, maple]
     crosses: Lesson notes, the glossary, and learning records written through the vault gateway

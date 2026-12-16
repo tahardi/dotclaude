@@ -17,6 +17,7 @@ VM_MANAGED_MCP = os.path.join(REPO, "settings", "vm-managed-mcp.json")
 DESKTOP = os.path.join(REPO, "settings", "desktop.json")
 PLUGINS = os.path.join(REPO, "plugins.yaml")
 CARD_SKILL = os.path.join(REPO, "skills", "card", "SKILL.md")
+CARD_REVIEWER = os.path.join(REPO, "skills", "card", "reviewer.md")
 
 
 def read_json(path):
@@ -861,6 +862,37 @@ class TestVmSettings(unittest.TestCase):
         # then
         self.assertIn("gh repo view --json defaultBranchRef --jq .defaultBranchRef.name", section)
         self.assertIn("If `baseRefName` is not the default branch, tell the user", section)
+
+    def test_card_review_checks_and_quotes_the_branchs_file_names(self):
+        # given
+        places = [
+            (CARD_SKILL, "## Review Someone Else's PR", "## Never"),
+            (CARD_REVIEWER, "## Review Mode", "## Output"),
+        ]
+        pattern = r"^[A-Za-z0-9_.@+()\[\]/-]+$"
+        names = [
+            ("README.md", True),
+            ("app/(tabs)/[id]+api.ts", True),
+            ("a$(id).md", False),
+            ("a`id`.md", False),
+            ("a'b.md", False),
+            ("a;b.md", False),
+            ("a b.md", False),
+        ]
+
+        for path, start, end in places:
+            with self.subTest(path):
+                # when
+                with open(path) as f:
+                    section = f.read().partition(start)[2].partition(end)[0]
+
+                # then
+                self.assertIn(f"`{pattern}`", section)
+                self.assertIn("show 'HEAD:<path>'", section)
+                self.assertNotIn("show HEAD:<path>", section)
+        for name, allowed in names:
+            with self.subTest(name):
+                self.assertEqual(bool(re.search(pattern, name)), allowed)
 
     def test_card_skill_edits_the_pr_body_from_a_file(self):
         # given

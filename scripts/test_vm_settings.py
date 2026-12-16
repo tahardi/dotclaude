@@ -850,6 +850,18 @@ class TestVmSettings(unittest.TestCase):
                 self.assertIn(rule, " ".join(section.split()))
         self.assertEqual(re.findall(changes, section), [])
 
+    def test_card_skill_reviews_only_prs_that_target_the_default_branch(self):
+        # given
+        with open(CARD_SKILL) as f:
+            skill = " ".join(f.read().split())
+
+        # when
+        section = skill.partition("## Review Someone Else's PR ")[2].partition(" ## Never ")[0]
+
+        # then
+        self.assertIn("gh repo view --json defaultBranchRef --jq .defaultBranchRef.name", section)
+        self.assertIn("If `baseRefName` is not the default branch, tell the user", section)
+
     def test_card_skill_edits_the_pr_body_from_a_file(self):
         # given
         with open(CARD_SKILL) as f:

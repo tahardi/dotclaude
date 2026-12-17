@@ -145,11 +145,16 @@ class TestDraftsPath(unittest.TestCase):
                 lambda folder: {"HOME": folder},
                 lambda folder: Path(folder) / ".config" / "maple" / "findings" / "reviews" / "MPL-1.json",
             ),
+            (
+                "happy path - empty findings folder",
+                lambda folder: {"MAPLE_FINDINGS_DIR": "", "HOME": folder},
+                lambda folder: Path(folder) / ".config" / "maple" / "findings" / "reviews" / "MPL-1.json",
+            ),
         ]
         for name, env, want in cases:
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 # given
-                base = {name: value for name, value in os.environ.items() if name != "MAPLE_FINDINGS_DIR"}
+                base = {k: v for k, v in os.environ.items() if k != "MAPLE_FINDINGS_DIR"}
 
                 # when
                 with mock.patch.dict(os.environ, {**base, **env(folder)}, clear=True):
@@ -283,6 +288,14 @@ class TestMain(unittest.TestCase):
 
             # then
             self.assertEqual(got, (1, "", "reading review drafts: MPL-1.json: Is a directory\n"))
+
+        with self.subTest("error - failed write leaves no temp file"):
+            # when
+            got = self.run_main("write", KEY, stdin=json.dumps(document()))
+
+            # then
+            self.assertEqual(got, (1, "", "writing review drafts: MPL-1.json: Is a directory\n"))
+            self.assertEqual(list(file.parent.iterdir()), [file])
 
         with self.subTest("error - folder is a file"):
             # given

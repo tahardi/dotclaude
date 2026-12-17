@@ -484,8 +484,8 @@ above.
    - When step 3 printed drafts, keep each one that still points at the same code at HEAD, moving its `line` if the code
      moved, and drop the rest. Drop a new comment that repeats a kept one, and give new comments ids no earlier draft
      used.
-   - Keep at most 50 comments: past that, keep the first 50 in this order and add the rest to `summary` as
-     `path:line: text` lines, with bugs first. A `body` and the `summary` are each 4000 characters or less. When the
+   - Keep at most 50 comments: past that, keep the 50 most important, bugs first, and add the rest to `summary` as
+     `path:line: text` lines in the same order. A `body` and the `summary` are each 4000 characters or less. When the
      `summary` would pass that, leave out its least important lines and end it with how many were left out.
 6. Run `python3 ${CLAUDE_SKILL_DIR}/scripts/review_drafts.py write KEY < <file>`. It prints `{"comments": N}`. If it
    exits 1, fix the data it names and run it again.

@@ -1,16 +1,17 @@
+import contextlib
 import json
+import os
 import re
 import sys
 from pathlib import Path
 from typing import TextIO
-
-from findings import KEY, findings_path, save
 
 VERSION = 1
 MAX_COMMENTS = 50
 MAX_TEXT = 4000
 MAX_ID = 20
 MAX_PATH = 4096
+KEY = re.compile(r"\A[A-Z][A-Z0-9]*-\d+\Z")
 HEAD = re.compile(r"\A[0-9a-f]{40}\Z")
 FIELDS = ("version", "card", "headSha", "summary", "comments")
 COMMENT_FIELDS = ("id", "path", "line", "body", "kind", "severity")
@@ -20,7 +21,21 @@ USAGE = "usage: review_drafts.py write KEY < DRAFTS_JSON | read KEY"
 
 
 def drafts_path(key: str) -> Path:
-    return findings_path(key).parent / "reviews" / f"{key}.json"
+    folder = os.environ.get("MAPLE_FINDINGS_DIR") or os.path.expanduser("~/.config/maple/findings")
+    return Path(folder) / "reviews" / f"{key}.json"
+
+
+def save(path: Path, data: dict) -> None:
+    temp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temp.write_text(json.dumps(data, indent=2) + "\n")
+        os.replace(temp, path)
+    except OSError as error:
+        raise ValueError(f"writing review drafts: {path.name}: {error.strerror or error}") from error
+    finally:
+        with contextlib.suppress(OSError):
+            temp.unlink()
 
 
 def check_fields(value: object, fields: tuple, where: str) -> None:
@@ -101,7 +116,7 @@ def load(source: TextIO) -> object:
 
 def write(key: str, data: object) -> dict:
     drafts = parse(data, key)
-    save(drafts_path(key), drafts, "writing review drafts")
+    save(drafts_path(key), drafts)
     return {"comments": len(drafts["comments"])}
 
 

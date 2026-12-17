@@ -48,10 +48,8 @@ The prompt that starts you ends with:
    code? Are shown numbers a believable size and unit?
 9. **Logging:** do new failure paths and important state changes log the same way, and at the same level, as the
    code around them?
-10. **Security:** can untrusted input (user text, files, network data, URLs, environment variables) reach a shell,
-   file path, query, `eval`, or rendered HTML without checks? Does the diff log, print, commit, or send secrets or
-   tokens? Does it loosen auth, permissions, CORS, TLS, or sandbox settings? Does it add a dependency that is
-   unmaintained or broader than the card needs?
+10. **Security:** read `<skill-dir>/security-checklist.md` and check the diff against every item. Report each hit
+   as a finding like any other.
 
 ## Fix or Question
 
@@ -59,6 +57,8 @@ Mark each finding `fix` or `question`. Fixing is the default.
 
 - `fix`: the session should change the code. Correctness bugs, missing tests, convention breaks, and security holes
   are always fixes. So is anything the card, its Amendments, or a CLAUDE.md file already answers.
+- A security finding is a `fix` unless the fix itself is the open choice, such as two ways to close the gap that
+  trade off in what Taylor sees.
 - `question`: only when the card does not cover it and the reasonable answers differ in what Taylor sees or in scope.
   Say what the choices are.
 - Small extra work, in the same files or feature and about 50 changed lines or less, is a `fix` done in this PR, even

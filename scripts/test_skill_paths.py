@@ -40,7 +40,7 @@ class TestSkillPaths(unittest.TestCase):
             (AUDIT_HOME_PATH, "Confirm `~/.claude/CLAUDE.md` is a symlink", None),
             (SKILL_DIR_PATH, "run `python3 ${CLAUDE_SKILL_DIR}/scripts/jira.py get`", "scripts/jira.py"),
             (SKILL_DIR_PATH, "run `python3 <skill-dir>/scripts/jira.py get`", "scripts/jira.py"),
-            (SKILL_DIR_PATH, "copy `${CLAUDE_SKILL_DIR}/../card/trust-model/` here", "../card/trust-model/"),
+            (SKILL_DIR_PATH, "copy `${CLAUDE_SKILL_DIR}/../card/reviewer.md` here", "../card/reviewer.md"),
         ]
         for pattern, line, want in cases:
             with self.subTest(line=line):

@@ -2,6 +2,9 @@ import contextlib
 import io
 import json
 import os
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -131,13 +134,29 @@ class TestParse(unittest.TestCase):
 
 class TestDraftsPath(unittest.TestCase):
     def test_drafts_path(self):
-        # given
-        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, {"MAPLE_FINDINGS_DIR": folder}):
-            # when
-            got = review_drafts.drafts_path(KEY)
+        cases = [
+            (
+                "happy path - findings folder set",
+                lambda folder: {"MAPLE_FINDINGS_DIR": folder},
+                lambda folder: Path(folder) / "reviews" / "MPL-1.json",
+            ),
+            (
+                "happy path - default folder",
+                lambda folder: {"HOME": folder},
+                lambda folder: Path(folder) / ".config" / "maple" / "findings" / "reviews" / "MPL-1.json",
+            ),
+        ]
+        for name, env, want in cases:
+            with self.subTest(name), tempfile.TemporaryDirectory() as folder:
+                # given
+                base = {name: value for name, value in os.environ.items() if name != "MAPLE_FINDINGS_DIR"}
 
-            # then
-            self.assertEqual(got, Path(folder) / "reviews" / "MPL-1.json")
+                # when
+                with mock.patch.dict(os.environ, {**base, **env(folder)}, clear=True):
+                    got = review_drafts.drafts_path(KEY)
+
+                # then
+                self.assertEqual(got, want(folder))
 
 
 class TestMain(unittest.TestCase):
@@ -182,6 +201,25 @@ class TestMain(unittest.TestCase):
         self.assertEqual(missing, (0, "null\n", ""))
         self.assertEqual(json.loads(file.read_text()), newer)
         self.assertEqual(list(file.parent.iterdir()), [file])
+
+    def test_main_without_findings_module(self):
+        # given
+        with tempfile.TemporaryDirectory() as alone, tempfile.TemporaryDirectory() as empty:
+            copy = Path(alone) / "review_drafts.py"
+            shutil.copy(Path(review_drafts.__file__), copy)
+            env = {**os.environ, "MAPLE_FINDINGS_DIR": empty}
+
+            # when
+            got = subprocess.run(
+                [sys.executable, "-I", str(copy), "read", KEY],
+                capture_output=True,
+                text=True,
+                env=env,
+                check=False,
+            )
+
+        # then
+        self.assertEqual((got.returncode, got.stdout, got.stderr), (0, "null\n", ""))
 
     def test_main_errors(self):
         usage = review_drafts.USAGE + "\n"

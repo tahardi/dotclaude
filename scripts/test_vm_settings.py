@@ -789,7 +789,6 @@ class TestVmSettings(unittest.TestCase):
             skill = f.read()
         cases = [
             ("reading the card", r"^1\. \*\*Read the card\.\*\*.*?(?=^2\. )", "Then run \"Owner Check\" before"),
-            ("applying decisions", r"^### Apply Finding Decisions\n.*?(?=^1\. )", "then run \"Owner Check\""),
             ("syncing with main", r"^### Sync with Main\n.*?(?=^1\. )", "run \"Owner Check\""),
             ("closing", r"^## Close\n.*?(?=^3\. )", "Then run \"Owner Check\""),
             ("finding the PR", r"^gh pr list --head <branch>.*?$", ",author "),
@@ -803,6 +802,27 @@ class TestVmSettings(unittest.TestCase):
                 # then
                 self.assertIsNotNone(found, f"finding the step for {name}")
                 self.assertIn(want, found.group(0) if found else "", f"skipping the owner check when {name}")
+
+    def test_card_skill_has_no_security_pass(self):
+        # given
+        files = [os.path.join(REPO, "README.md")]
+        for root, dirs, names in os.walk(os.path.join(REPO, "skills")):
+            dirs.sort()
+            files += [os.path.join(root, name) for name in sorted(names) if name.endswith((".md", ".py"))]
+        banned = re.compile(
+            r"security pass|trust.model|findings\.py|apply finding|xena-security-finding|security decisions:",
+            re.I,
+        )
+
+        # when
+        hits = []
+        for path in files:
+            with open(path) as f:
+                lines = f.read().splitlines()
+            hits += [f"{os.path.relpath(path, REPO)}:{n}" for n, line in enumerate(lines, 1) if banned.search(line)]
+
+        # then
+        self.assertEqual(hits, [], "keeping the Security Pass")
 
     def test_card_skill_keeps_card_text_out_of_commands(self):
         # given

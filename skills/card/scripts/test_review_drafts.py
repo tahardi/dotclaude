@@ -136,25 +136,30 @@ class TestDraftsPath(unittest.TestCase):
     def test_drafts_path(self):
         cases = [
             (
-                "happy path - findings folder set",
-                lambda folder: {"MAPLE_FINDINGS_DIR": folder},
-                lambda folder: Path(folder) / "reviews" / "MPL-1.json",
+                "happy path - MAPLE_REVIEWS_DIR names the folder",
+                lambda folder: {"MAPLE_REVIEWS_DIR": folder},
+                lambda folder: Path(folder) / "MPL-1.json",
             ),
             (
-                "happy path - default folder",
+                "happy path - default",
                 lambda folder: {"HOME": folder},
-                lambda folder: Path(folder) / ".config" / "maple" / "findings" / "reviews" / "MPL-1.json",
+                lambda folder: Path(folder) / ".local" / "state" / "maple" / "reviews" / "MPL-1.json",
             ),
             (
-                "happy path - empty findings folder",
-                lambda folder: {"MAPLE_FINDINGS_DIR": "", "HOME": folder},
-                lambda folder: Path(folder) / ".config" / "maple" / "findings" / "reviews" / "MPL-1.json",
+                "happy path - empty variable uses the default",
+                lambda folder: {"MAPLE_REVIEWS_DIR": "", "HOME": folder},
+                lambda folder: Path(folder) / ".local" / "state" / "maple" / "reviews" / "MPL-1.json",
+            ),
+            (
+                "happy path - findings folder is ignored",
+                lambda folder: {"MAPLE_FINDINGS_DIR": "/f", "HOME": folder},
+                lambda folder: Path(folder) / ".local" / "state" / "maple" / "reviews" / "MPL-1.json",
             ),
         ]
         for name, env, want in cases:
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 # given
-                base = {k: v for k, v in os.environ.items() if k != "MAPLE_FINDINGS_DIR"}
+                base = {k: v for k, v in os.environ.items() if k not in ("MAPLE_REVIEWS_DIR", "MAPLE_FINDINGS_DIR")}
 
                 # when
                 with mock.patch.dict(os.environ, {**base, **env(folder)}, clear=True):
@@ -168,8 +173,8 @@ class TestMain(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.folder = Path(temp.name)
-        env = mock.patch.dict(os.environ, {"MAPLE_FINDINGS_DIR": temp.name})
+        self.folder = Path(temp.name) / "reviews"
+        env = mock.patch.dict(os.environ, {"MAPLE_REVIEWS_DIR": str(self.folder)})
         env.start()
         self.addCleanup(env.stop)
 
@@ -190,7 +195,7 @@ class TestMain(unittest.TestCase):
 
     def test_main(self):
         # given
-        file = self.folder / "reviews" / "MPL-1.json"
+        file = self.folder / "MPL-1.json"
         newer = document(comments=comments(2))
 
         # when
@@ -212,7 +217,7 @@ class TestMain(unittest.TestCase):
         with tempfile.TemporaryDirectory() as alone, tempfile.TemporaryDirectory() as empty:
             copy = Path(alone) / "review_drafts.py"
             shutil.copy(Path(review_drafts.__file__), copy)
-            env = {**os.environ, "MAPLE_FINDINGS_DIR": empty}
+            env = {**os.environ, "MAPLE_REVIEWS_DIR": empty}
 
             # when
             got = subprocess.run(
@@ -250,10 +255,10 @@ class TestMain(unittest.TestCase):
 
                 # then
                 self.assertEqual(got, (code, "", want))
-                self.assertFalse((self.folder / "reviews").exists())
+                self.assertFalse(self.folder.exists())
 
     def test_main_file_errors(self):
-        file = self.folder / "reviews" / "MPL-1.json"
+        file = self.folder / "MPL-1.json"
         file.parent.mkdir()
 
         with self.subTest("error - rejected write keeps the earlier drafts"):

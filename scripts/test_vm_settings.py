@@ -91,6 +91,7 @@ class TestVmSettings(unittest.TestCase):
             self.assertIs(sandbox[key], False, key)
         self.assertIs(sandbox["network"]["allowAllUnixSockets"], False)
         self.assertIn("~/.local/state/maple/findings", sandbox["filesystem"]["allowWrite"])
+        self.assertIn("~/.local/state/maple/reviews", sandbox["filesystem"]["allowWrite"])
         for path in sandbox["filesystem"]["allowWrite"]:
             self.assertFalse(reaches(path, XENA), f"writing Xena state through {path}")
             self.assertFalse(reaches(path, DECISIONS), f"forging decisions through {path}")
@@ -130,6 +131,16 @@ class TestVmSettings(unittest.TestCase):
         self.assertTrue(
             any(settings["env"]["CARGO_HOME"].startswith(p + "/") for p in vm_write),
             "writing CARGO_HOME outside allowWrite",
+        )
+        self.assertEqual(
+            settings["env"]["MAPLE_REVIEWS_DIR"],
+            "/home/dev/.local/state/maple/reviews",
+            "unpinning the review drafts folder",
+        )
+        self.assertTrue(
+            any(settings["env"]["MAPLE_REVIEWS_DIR"] == p or settings["env"]["MAPLE_REVIEWS_DIR"].startswith(p + "/")
+                for p in vm_write),
+            "writing MAPLE_REVIEWS_DIR outside allowWrite",
         )
         self.assertEqual(
             settings["env"]["MAPLE_HOOKS_FILE"],
@@ -411,6 +422,7 @@ class TestVmSettings(unittest.TestCase):
             ("~/Documents/code", XENA, False),
             ("~/.cache", XENA, False),
             ("~/.local/state/maple/findings", XENA, False),
+            ("~/.local/state/maple/reviews", XENA, False),
             ("/home/dev/.xenaother", XENA, False),
             ("~/.xena", XENA, True),
             ("~/.xena/", XENA, True),
@@ -430,6 +442,7 @@ class TestVmSettings(unittest.TestCase):
             ("/home/*", XENA, True),
             ("relative/path", XENA, True),
             ("~/.local/state/maple/findings", DECISIONS, False),
+            ("~/.local/state/maple/reviews", DECISIONS, False),
             ("~/.cache", DECISIONS, False),
             ("~/.local/state/maple/decisions", DECISIONS, True),
             ("~/.local/state/maple/decisions/TEST-1.json", DECISIONS, True),

@@ -21,8 +21,8 @@ USAGE = "usage: review_drafts.py write KEY < DRAFTS_JSON | read KEY"
 
 
 def drafts_path(key: str) -> Path:
-    folder = os.environ.get("MAPLE_FINDINGS_DIR") or os.path.expanduser("~/.config/maple/findings")
-    return Path(folder) / "reviews" / f"{key}.json"
+    folder = os.environ.get("MAPLE_REVIEWS_DIR") or os.path.expanduser("~/.local/state/maple/reviews")
+    return Path(folder) / f"{key}.json"
 
 
 def save(path: Path, data: dict) -> None:

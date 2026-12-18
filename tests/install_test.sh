@@ -38,12 +38,13 @@ test_desktop_links_files() {
 		"skills/refine:skills/refine" \
 		"skills/retro:skills/retro" \
 		"skills/audit:skills/audit" \
-		"skills/learn:skills/learn" \
 		"skills/repo-security-review:skills/repo-security-review"; do
 		src=$repo/${pair%%:*}
 		dst=$claude_dir/${pair#*:}
 		[[ "$(readlink "$dst")" == "$src" ]] || { fail "${FUNCNAME[0]}" "$dst does not link to $src"; return; }
 	done
+	[[ ! -e "$claude_dir/skills/learn" && ! -L "$claude_dir/skills/learn" ]] ||
+		{ fail "${FUNCNAME[0]}" "learn skill is still linked"; return; }
 
 	echo "PASS ${FUNCNAME[0]}"
 }
@@ -177,6 +178,7 @@ test_vm_links_user_skills() {
 	[[ "$(stat -c %a "$vm_home/.claude")" == 700 ]] || { fail "${FUNCNAME[0]}" ".claude mode is not 700"; return; }
 	[[ "$(stat -c %U:%G "$vm_home/.claude")" == "$(stat -c %U:%G "$vm_home")" ]] ||
 		{ fail "${FUNCNAME[0]}" ".claude owner differs from the home folder's"; return; }
+	[[ ! -e "$managed_dir/.claude/skills/learn" ]] || { fail "${FUNCNAME[0]}" "learn skill is still installed"; return; }
 
 	MANAGED_DIR=$managed_dir VM_HOME=$vm_home "$repo/install.sh" vm >/dev/null
 

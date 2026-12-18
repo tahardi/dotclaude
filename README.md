@@ -19,7 +19,7 @@ After CI passes, `/card` has a fresh reviewer read the PR, including the securit
 
 `/card` stops, changing nothing, when the card is assigned to someone else or someone else opened its PR.
 
-`/card KEY review` reviews a collaborator's PR and changes nothing on GitHub or in Jira. It saves up to 50 plain-English draft comments to `reviews/<KEY>.json` in the findings folder, for Maple to show, and edits them as Taylor chats.
+`/card KEY review` reviews a collaborator's PR and changes nothing on GitHub or in Jira. It saves up to 50 plain-English draft comments to `<KEY>.json` in `$MAPLE_REVIEWS_DIR` (default `~/.local/state/maple/reviews`), for Maple to show, and edits them as Taylor chats.
 
 When `/card` finds a PR Taylor merged, it treats the PR as approved and skips review: card to Done, worktree and branch removed, the PR's card impacts applied (which can create new Jira cards), and its test cards moved to Done.
 

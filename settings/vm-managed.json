@@ -21,6 +21,7 @@
     "CARGO_HOME": "/home/dev/.cache/claude-cargo",
     "MAPLE_HOOKS_FILE": "/home/dev/.xena/hooks.jsonl",
     "MAPLE_DECISIONS_DIR": "/home/dev/.local/state/maple/decisions",
+    "MAPLE_REVIEWS_DIR": "/home/dev/.local/state/maple/reviews",
     "MAPLE_CLAUDE_LOGIN": "xena-tahardi[bot]"
   },
   "disableClaudeAiConnectors": true,
@@ -231,7 +232,8 @@
         "~/Documents/code",
         "~/.cache",
         "~/go",
-        "~/.local/state/maple/findings"
+        "~/.local/state/maple/findings",
+        "~/.local/state/maple/reviews"
       ]
     },
     "network": {

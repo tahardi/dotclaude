@@ -490,6 +490,30 @@ class TestVmSettings(unittest.TestCase):
         for plugin, feature, (off, got) in results:
             self.assertTrue(off, f"{plugin}/{feature}: {got}")
 
+    def test_auto_compact_window_is_500k(self):
+        # given
+        files = [DESKTOP, VM_MANAGED]
+
+        # when
+        windows = [read_json(path).get("autoCompactWindow") for path in files]
+
+        # then
+        self.assertEqual(windows, [500000, 500000])
+
+    def test_vm_version_shares_context_with_the_compact_window(self):
+        # given
+        settings = read_json(VM_MANAGED)
+
+        # when
+        versions = [
+            tuple(int(part) for part in settings[key].split("."))
+            for key in ["requiredMinimumVersion", "requiredMaximumVersion"]
+        ]
+
+        # then
+        for version in versions:
+            self.assertGreaterEqual(version, (2, 1, 336))
+
     def test_desktop(self):
         # given
         settings = read_json(DESKTOP)

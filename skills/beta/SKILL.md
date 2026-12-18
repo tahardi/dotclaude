@@ -19,9 +19,9 @@ list worktrees it could not create under `Maple could not create these worktrees
    `git -C <worktree> status --short` for both worktrees. Every Beta session shares them, and switching sessions stops
    Claude mid-change, so when either has changes, tell Taylor what is there and wait. Never commit another session's
    work.
-2. **Enter the worktrees.** Enter the maple worktree with the EnterWorktree tool and its `path`. Enter the dotclaude
-   worktree with EnterWorktree too, or, if that is refused, work there with `git -C <dotclaude worktree>`, as in the
-   card skill's step 4. Run `git pull --ff-only origin beta` in both.
+2. **Enter the worktrees.** Enter the maple worktree with the EnterWorktree tool and its `path`. Never call
+   EnterWorktree on the dotclaude worktree: it belongs to another repo, so the tool refuses it. Work there with
+   `git -C <dotclaude worktree>` and `make -C <dotclaude worktree>`. Run `git pull --ff-only origin beta` in both.
 3. **Wait for Taylor's ask.** No card, no PR, no Jira, and no new worktree. Never touch `main`, never force-push, and
    follow CLAUDE.md.
 4. **Run the quick check before every commit,** and fix any failure first:

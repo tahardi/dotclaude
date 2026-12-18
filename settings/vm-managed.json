@@ -20,7 +20,6 @@
     "NODE_USE_ENV_PROXY": "1",
     "CARGO_HOME": "/home/dev/.cache/claude-cargo",
     "MAPLE_HOOKS_FILE": "/home/dev/.xena/hooks.jsonl",
-    "MAPLE_DECISIONS_DIR": "/home/dev/.local/state/maple/decisions",
     "MAPLE_REVIEWS_DIR": "/home/dev/.local/state/maple/reviews",
     "MAPLE_CLAUDE_LOGIN": "xena-tahardi[bot]"
   },
@@ -187,7 +186,6 @@
       "Edit(//home/dev/.claude-mem/**)",
       "Edit(//home/dev/.config/xena/**)",
       "Edit(//home/dev/.xena/**)",
-      "Edit(//home/dev/.local/state/maple/decisions/**)",
       "Edit(//home/dev/.ssh/**)",
       "Edit(//home/dev/.bashrc)",
       "Edit(//home/dev/.profile)",
@@ -232,7 +230,6 @@
         "~/Documents/code",
         "~/.cache",
         "~/go",
-        "~/.local/state/maple/findings",
         "~/.local/state/maple/reviews"
       ]
     },

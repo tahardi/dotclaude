@@ -44,7 +44,6 @@ def hook_command(event):
 
 EVENTS = ["UserPromptSubmit", "Stop", "SessionStart", "Notification"]
 XENA = "home/dev/.xena"
-DECISIONS = "home/dev/.local/state/maple/decisions"
 MEMORY = "home/dev/.claude/projects"
 MEM = "home/dev/.claude-mem"
 
@@ -90,11 +89,10 @@ class TestVmSettings(unittest.TestCase):
         ]:
             self.assertIs(sandbox[key], False, key)
         self.assertIs(sandbox["network"]["allowAllUnixSockets"], False)
-        self.assertIn("~/.local/state/maple/findings", sandbox["filesystem"]["allowWrite"])
+        self.assertNotIn("~/.local/state/maple/findings", sandbox["filesystem"]["allowWrite"])
         self.assertIn("~/.local/state/maple/reviews", sandbox["filesystem"]["allowWrite"])
         for path in sandbox["filesystem"]["allowWrite"]:
             self.assertFalse(reaches(path, XENA), f"writing Xena state through {path}")
-            self.assertFalse(reaches(path, DECISIONS), f"forging decisions through {path}")
             self.assertFalse(reaches(path, MEMORY), f"planting memory through {path}")
             self.assertFalse(reaches(path, MEM), f"writing the memory store through {path}")
         self.assertNotIn("strictAllowlist", sandbox["network"])
@@ -147,11 +145,8 @@ class TestVmSettings(unittest.TestCase):
             "/home/dev/.xena/hooks.jsonl",
             "unpinning the events file",
         )
-        self.assertEqual(
-            settings["env"]["MAPLE_DECISIONS_DIR"],
-            "/home/dev/.local/state/maple/decisions",
-            "unpinning the decisions folder",
-        )
+        self.assertNotIn("MAPLE_DECISIONS_DIR", settings["env"])
+        self.assertNotIn("Edit(//home/dev/.local/state/maple/decisions/**)", deny)
         for rule in deny:
             self.assertRegex(rule, r"^([A-Za-z]+\(.+\)|mcp__[A-Za-z0-9_-]+__[A-Za-z0-9_*-]+)$")
         for rule in [
@@ -160,7 +155,6 @@ class TestVmSettings(unittest.TestCase):
             "Bash(git push --force*)",
             "Bash(git push * --force*)",
             "Edit(//home/dev/.xena/**)",
-            "Edit(//home/dev/.local/state/maple/decisions/**)",
             "Edit(//home/dev/.config/xena/**)",
             "Edit(//home/dev/.claude/skills/**)",
             "Edit(//home/dev/.claude/CLAUDE.md)",
@@ -421,7 +415,6 @@ class TestVmSettings(unittest.TestCase):
         cases = [
             ("~/Documents/code", XENA, False),
             ("~/.cache", XENA, False),
-            ("~/.local/state/maple/findings", XENA, False),
             ("~/.local/state/maple/reviews", XENA, False),
             ("/home/dev/.xenaother", XENA, False),
             ("~/.xena", XENA, True),
@@ -441,15 +434,6 @@ class TestVmSettings(unittest.TestCase):
             ("~/.x*", XENA, True),
             ("/home/*", XENA, True),
             ("relative/path", XENA, True),
-            ("~/.local/state/maple/findings", DECISIONS, False),
-            ("~/.local/state/maple/reviews", DECISIONS, False),
-            ("~/.cache", DECISIONS, False),
-            ("~/.local/state/maple/decisions", DECISIONS, True),
-            ("~/.local/state/maple/decisions/TEST-1.json", DECISIONS, True),
-            ("~/.local/state/maple", DECISIONS, True),
-            ("~/.local", DECISIONS, True),
-            ("/home/dev/.local/state/maple/decisions", DECISIONS, True),
-            ("~/.local/state/maple/decisionsother", DECISIONS, False),
         ]
 
         # when

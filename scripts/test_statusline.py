@@ -56,6 +56,11 @@ class TestStatusline(unittest.TestCase):
                 "300k/1.000M",
             ),
             (
+                "no context window size skips the cap",
+                {"total_input_tokens": 300000, "used_percentage": 60},
+                "300k/500k",
+            ),
+            (
                 "no tokens",
                 {"context_window_size": 1000000, "total_input_tokens": 0},
                 "--/1.000M",

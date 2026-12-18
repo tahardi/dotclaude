@@ -43,6 +43,6 @@ list worktrees it could not create under `Maple could not create these worktrees
    2. Resolve any conflicts in this session.
    3. Run the quick check again.
    4. Push again.
-6. **Leave security files alone.** Never edit `settings/vm-managed*.json`, hooks, or sandbox rules. Beta never installs
-   them, so tell Taylor those changes need a real card.
+6. **Leave security files alone.** Never edit `settings/desktop.json`, `settings/vm-managed*.json`, hooks, or sandbox
+   rules. Beta never installs them, so tell Taylor those changes need a real card.
 7. **Report each push.** After each push, give Taylor the short hash, and say that Restart into beta picks it up.

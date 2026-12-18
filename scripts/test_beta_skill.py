@@ -6,6 +6,7 @@ import subprocess
 import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DESKTOP = os.path.join(REPO, "settings", "desktop.json")
 VM_MANAGED = os.path.join(REPO, "settings", "vm-managed.json")
 BETA_SKILL = os.path.join(REPO, "skills", "beta", "SKILL.md")
 
@@ -15,8 +16,8 @@ def read_skill():
         return f.read()
 
 
-def read_settings():
-    with open(VM_MANAGED) as f:
+def read_settings(path):
+    with open(path) as f:
         return json.load(f)
 
 
@@ -37,9 +38,14 @@ class TestBetaSkill(unittest.TestCase):
         self.assertIn("\ndisable-model-invocation: true\n", front)
         self.assertIn("\nargument-hint: <maple worktree> <dotclaude worktree> <session name>\n", front)
 
-    def test_commands_pass_the_vm_deny_rules(self):
+    def test_commands_pass_the_desktop_and_vm_deny_rules(self):
         # given
-        deny = [rule[5:-1] for rule in read_settings()["permissions"]["deny"] if rule.startswith("Bash(")]
+        rules = [
+            (path, rule[5:-1])
+            for path in [DESKTOP, VM_MANAGED]
+            for rule in read_settings(path)["permissions"]["deny"]
+            if rule.startswith("Bash(")
+        ]
 
         # when
         spans = command_spans(read_skill())
@@ -48,12 +54,12 @@ class TestBetaSkill(unittest.TestCase):
         self.assertTrue(spans)
         for span in spans:
             with self.subTest(span):
-                blocked = [rule for rule in deny if fnmatch.fnmatchcase(span, rule)]
-                self.assertEqual(blocked, [], f"VM denies {span}")
+                blocked = [(path, rule) for path, rule in rules if fnmatch.fnmatchcase(span, rule)]
+                self.assertEqual(blocked, [], f"denying {span}")
 
-    def test_pushes_pass_the_push_delete_hook(self):
+    def test_pushes_pass_the_desktop_and_vm_push_hooks(self):
         # given
-        entries = read_settings()["hooks"]["PreToolUse"]
+        entries = [e for path in [DESKTOP, VM_MANAGED] for e in read_settings(path)["hooks"]["PreToolUse"]]
         hooks = [h["command"] for e in entries if e["matcher"] == "Bash" for h in e["hooks"]]
 
         # when

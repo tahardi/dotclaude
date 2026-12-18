@@ -490,6 +490,16 @@ class TestVmSettings(unittest.TestCase):
         for plugin, feature, (off, got) in results:
             self.assertTrue(off, f"{plugin}/{feature}: {got}")
 
+    def test_auto_compact_window_is_500k(self):
+        # given
+        files = [DESKTOP, VM_MANAGED]
+
+        # when
+        windows = [read_json(path).get("autoCompactWindow") for path in files]
+
+        # then
+        self.assertEqual(windows, [500000, 500000])
+
     def test_desktop(self):
         # given
         settings = read_json(DESKTOP)

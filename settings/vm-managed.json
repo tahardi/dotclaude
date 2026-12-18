@@ -1,6 +1,7 @@
 {
   "requiredMinimumVersion": "2.1.314",
   "requiredMaximumVersion": "2.1.314",
+  "autoCompactWindow": 500000,
   "env": {
     "DISABLE_AUTOUPDATER": "1",
     "DISABLE_UPDATES": "1",

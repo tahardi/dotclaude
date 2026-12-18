@@ -38,8 +38,12 @@ LINE 2 — Context & plan usage limits
   🧠 Context       Context window utilization.
                      Progress bar: filled proportional to used_percentage.
                      Bar color: green below 75%, gradient to red 75–100%.
-                     Token count: total tokens in this request / window size.
-                       total = input_tokens + cache_creation + cache_read
+                     Token count: tokens in context / auto-compact window.
+                       tokens = total_input_tokens, or input_tokens +
+                       cache_creation + cache_read when it is missing.
+                       window = tokens * 100 / used_percentage, to the
+                       nearest 1k; context_window_size when the percent
+                       is missing or 0. Auto-compact off shows the full window.
                      Shows "⚠ N%" warning when remaining_percentage < 30%.
 
   Usage limits below show for subscribers only, after the first reply.
@@ -245,7 +249,7 @@ format_tokens() {
 
 # Pre-declare so a malformed stdin JSON leaves them empty rather than unset.
 current_dir="" model_name="" session_id="" git_worktree=""
-context_window_size=0 input_tokens=0 cache_creation=0 cache_read=0
+context_window_size=0 context_tokens=0 compact_window=0
 used_percentage="" remaining_percentage="" five_hour_util="" five_hour_epoch="" seven_day_util="" seven_day_epoch=""
 
 while IFS= read -r -d '' key && IFS= read -r -d '' value; do
@@ -259,9 +263,13 @@ done < <(jq -j '
   kv("context_window_size";  .context_window.context_window_size // 0),
   kv("used_percentage";      .context_window.used_percentage // ""),
   kv("remaining_percentage"; .context_window.remaining_percentage // ""),
-  kv("input_tokens";         .context_window.current_usage.input_tokens // 0),
-  kv("cache_creation";       .context_window.current_usage.cache_creation_input_tokens // 0),
-  kv("cache_read";           .context_window.current_usage.cache_read_input_tokens // 0),
+  (.context_window.total_input_tokens // ((.context_window.current_usage // {})
+    | (.input_tokens // 0) + (.cache_creation_input_tokens // 0) + (.cache_read_input_tokens // 0))) as $tokens
+  | (.context_window.used_percentage // 0) as $pct
+  | kv("context_tokens";     $tokens),
+  kv("compact_window";       if $pct > 0 and $tokens > 0
+                               then ($tokens * 100 / $pct / 1000 | round) * 1000
+                               else .context_window.context_window_size // 0 end),
   kv("five_hour_util";       .rate_limits.five_hour.used_percentage // ""),
   kv("five_hour_epoch";      .rate_limits.five_hour.resets_at // ""),
   kv("seven_day_util";       .rate_limits.seven_day.used_percentage // ""),
@@ -271,7 +279,7 @@ done < <(jq -j '
 current_dir=${current_dir/#$HOME/\~}
 
 # Current usage (per-turn token breakdown from the last API call)
-current_context_tokens=$((input_tokens + cache_creation + cache_read))
+current_context_tokens=$context_tokens
 context_percentage=""
 
 if [ "$current_context_tokens" -gt 0 ]; then
@@ -361,13 +369,13 @@ OUT+=$'\n'
 OUT+="🧠 "
 if [ "$current_context_tokens" -gt 0 ]; then
   [ -n "$context_percentage" ] && OUT+="$(make_progress_bar "$context_percentage" 10) "
-  OUT+="${V_CTX}$(format_tokens "$current_context_tokens")${RST}${C_DIM}/${RST}${C_GRAY}$(format_tokens "$context_window_size")${RST}"
+  OUT+="${V_CTX}$(format_tokens "$current_context_tokens")${RST}${C_DIM}/${RST}${C_GRAY}$(format_tokens "$compact_window")${RST}"
   if [ -n "$remaining_percentage" ]; then
     remaining_int=$(printf "%.0f" "$remaining_percentage" 2>/dev/null)
     [ "${remaining_int:-100}" -lt 30 ] && OUT+=" ${C_RED}⚠ ${remaining_int}%${RST}"
   fi
 else
-  OUT+="$(make_progress_bar 0 10) ${C_DIM}--/${RST}${C_GRAY}$(format_tokens "$context_window_size")${RST}"
+  OUT+="$(make_progress_bar 0 10) ${C_DIM}--/${RST}${C_GRAY}$(format_tokens "$compact_window")${RST}"
 fi
 
 if [ -n "$five_hour_reset" ]; then

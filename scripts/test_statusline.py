@@ -61,12 +61,27 @@ class TestStatusline(unittest.TestCase):
                 "300k/500k",
             ),
             (
+                "whole percentage early in a session snaps up",
+                {"context_window_size": 1000000, "total_input_tokens": 52000, "used_percentage": 10},
+                "52k/500k",
+            ),
+            (
+                "whole percentage early in a session snaps down",
+                {"context_window_size": 1000000, "total_input_tokens": 32000, "used_percentage": 6},
+                "32k/500k",
+            ),
+            (
+                "snaps to a 200k window",
+                {"context_window_size": 200000, "total_input_tokens": 15500, "used_percentage": 8},
+                "15k/200k",
+            ),
+            (
                 "no tokens",
                 {"context_window_size": 1000000, "total_input_tokens": 0},
                 "--/1.000M",
             ),
             (
-                "rounds to the nearest thousand",
+                "snaps a decimal percentage",
                 {"context_window_size": 1000000, "total_input_tokens": 301234, "used_percentage": 60.25},
                 "301k/500k",
             ),

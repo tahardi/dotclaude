@@ -500,6 +500,20 @@ class TestVmSettings(unittest.TestCase):
         # then
         self.assertEqual(windows, [500000, 500000])
 
+    def test_vm_version_shares_context_with_the_compact_window(self):
+        # given
+        settings = read_json(VM_MANAGED)
+
+        # when
+        versions = [
+            tuple(int(part) for part in settings[key].split("."))
+            for key in ["requiredMinimumVersion", "requiredMaximumVersion"]
+        ]
+
+        # then
+        for version in versions:
+            self.assertGreaterEqual(version, (2, 1, 336))
+
     def test_desktop(self):
         # given
         settings = read_json(DESKTOP)

@@ -41,9 +41,10 @@ LINE 2 — Context & plan usage limits
                      Token count: tokens in context / auto-compact window.
                        tokens = total_input_tokens, or input_tokens +
                        cache_creation + cache_read when it is missing.
-                       window = tokens * 100 / used_percentage, to the
-                       nearest 1k, at most context_window_size, which is
-                       used when the percent is missing or 0.
+                       window = tokens * 100 / used_percentage, snapped to
+                       the nearest of 200k, 400k, 500k, 1M and
+                       context_window_size, never above context_window_size,
+                       which is used when the percent is missing or 0.
                        Auto-compact off shows the full window.
                      Shows "⚠ N%" warning when remaining_percentage < 30%.
 
@@ -270,8 +271,10 @@ done < <(jq -j '
   | (.context_window.context_window_size // 0) as $size
   | kv("current_context_tokens"; $tokens),
   kv("compact_window";       if $pct > 0 and $tokens > 0
-                               then ($tokens * 100 / $pct / 1000 | round) * 1000
-                                 | if $size > 0 then [., $size] | min else . end
+                               then ($tokens * 100 / $pct) as $raw
+                                 | [200000, 400000, 500000, 1000000, $size]
+                                 | map(select(. > 0 and ($size <= 0 or . <= $size)))
+                                 | min_by(. - $raw | fabs)
                                else $size end),
   kv("five_hour_util";       .rate_limits.five_hour.used_percentage // ""),
   kv("five_hour_epoch";      .rate_limits.five_hour.resets_at // ""),

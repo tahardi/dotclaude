@@ -214,7 +214,7 @@ test_non_git_copy_records_nothing() {
 		[[ ! -e "$record" ]] || { fail "${FUNCNAME[0]}" "$record written without a commit"; return; }
 	done
 
-	[[ -L "$claude_dir/CLAUDE.md" && -f "$managed_dir/CLAUDE.md" ]] ||
+	[[ -L "$claude_dir/CLAUDE.md" && -f "$managed_dir/managed-settings.json" ]] ||
 		{ fail "${FUNCNAME[0]}" "install stopped before recording the commit"; return; }
 
 	echo "PASS ${FUNCNAME[0]}"
@@ -287,7 +287,7 @@ test_vm_instructions_refuses_symlinks() {
 	vm_install "$managed_dir" "$vm_home"
 	cp -a "$managed_dir" "$before"
 
-	for case in CLAUDE.md skills/card skills/card/SKILL.md; do
+	for case in CLAUDE.md skills skills/card skills/card/SKILL.md; do
 		n=$((n + 1))
 		src=$tmp_root/links/src$n
 		source_copy "$src"
@@ -303,6 +303,25 @@ test_vm_instructions_refuses_symlinks() {
 		diff -r "$before" "$managed_dir" >/dev/null ||
 			{ fail "${FUNCNAME[0]}" "linked $case changed the managed files"; return; }
 	done
+
+	echo "PASS ${FUNCNAME[0]}"
+}
+
+test_vm_instructions_from_non_git_copy_changes_nothing() {
+	local managed_dir=$tmp_root/nogit/etc/claude-code vm_home=$tmp_root/nogit/home/dev
+	local before=$tmp_root/nogit/before src=$tmp_root/nogit/src
+	mkdir -p "$vm_home" "$src"
+	vm_install "$managed_dir" "$vm_home"
+	cp -a "$managed_dir" "$before"
+	cp -r "$repo"/{CLAUDE.md,skills} "$src/"
+	echo beta >>"$src/CLAUDE.md"
+
+	if GIT_CEILING_DIRECTORIES=$tmp_root/nogit MANAGED_DIR=$managed_dir \
+		"$repo/install.sh" vm-instructions "$src" >/dev/null 2>&1; then
+		fail "${FUNCNAME[0]}" "vm-instructions from a non-git copy exited 0"
+		return
+	fi
+	diff -r "$before" "$managed_dir" >/dev/null || { fail "${FUNCNAME[0]}" "managed files changed"; return; }
 
 	echo "PASS ${FUNCNAME[0]}"
 }
@@ -328,7 +347,8 @@ test_unknown_target() {
 		code=0
 		err=$(CLAUDE_DIR=$claude_dir "$repo/install.sh" $target 2>&1 >/dev/null) || code=$?
 		[[ $code -eq 2 ]] || { fail "${FUNCNAME[0]}" "target '$target' exited $code, want 2"; return; }
-		[[ "$err" == "usage: install.sh desktop|vm|vm-instructions [SRC]" ]] || { fail "${FUNCNAME[0]}" "target '$target' printed '$err'"; return; }
+		[[ "$err" == "usage: install.sh desktop|vm|vm-instructions [SRC]" ]] ||
+			{ fail "${FUNCNAME[0]}" "target '$target' printed '$err'"; return; }
 	done
 
 	echo "PASS ${FUNCNAME[0]}"
@@ -345,6 +365,7 @@ test_non_git_copy_records_nothing
 test_vm_instructions_copies_only_instructions
 test_vm_instructions_drops_skills_the_source_lacks
 test_vm_instructions_refuses_symlinks
+test_vm_instructions_from_non_git_copy_changes_nothing
 test_vm_records_both_commits
 test_unknown_target
 exit "$((failures > 0))"

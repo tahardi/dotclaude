@@ -57,6 +57,7 @@ install_instructions() {
 		echo "installing instructions: $link is a symlink" >&2
 		exit 1
 	fi
+	git -C "$src" rev-parse HEAD >/dev/null
 
 	rm -rf "$managed_dir/.claude/skills"
 	install -D -m 0644 "$src/CLAUDE.md" "$managed_dir/CLAUDE.md"

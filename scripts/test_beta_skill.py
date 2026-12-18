@@ -53,18 +53,21 @@ class TestBetaSkill(unittest.TestCase):
 
     def test_pushes_pass_the_push_delete_hook(self):
         # given
-        hook = read_settings()["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+        entries = read_settings()["hooks"]["PreToolUse"]
+        hooks = [h["command"] for e in entries if e["matcher"] == "Bash" for h in e["hooks"]]
 
         # when
         pushes = [span for span in command_spans(read_skill()) if span.startswith("git push")]
 
         # then
+        self.assertTrue(hooks)
         self.assertEqual(pushes, ["git push origin HEAD:beta"])
-        for push in pushes:
-            with self.subTest(push):
-                payload = json.dumps({"tool_input": {"command": push}})
-                result = subprocess.run(["sh", "-c", hook], input=payload, capture_output=True, text=True)
-                self.assertEqual(result.returncode, 0, result.stderr)
+        for hook in hooks:
+            for push in pushes:
+                with self.subTest(hook=hook, push=push):
+                    payload = json.dumps({"tool_input": {"command": push}})
+                    result = subprocess.run(["sh", "-c", hook], input=payload, capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_quick_check_never_runs_live_tests(self):
         # given

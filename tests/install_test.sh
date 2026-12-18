@@ -216,6 +216,8 @@ test_non_git_copy_records_nothing() {
 
 	[[ -L "$claude_dir/CLAUDE.md" && -f "$managed_dir/managed-settings.json" ]] ||
 		{ fail "${FUNCNAME[0]}" "install stopped before recording the commit"; return; }
+	[[ ! -e "$managed_dir/CLAUDE.md" && ! -e "$managed_dir/.claude/skills" ]] ||
+		{ fail "${FUNCNAME[0]}" "vm replaced the instructions without a commit"; return; }
 
 	echo "PASS ${FUNCNAME[0]}"
 }
@@ -316,11 +318,12 @@ test_vm_instructions_from_non_git_copy_changes_nothing() {
 	cp -r "$repo"/{CLAUDE.md,skills} "$src/"
 	echo beta >>"$src/CLAUDE.md"
 
-	if GIT_CEILING_DIRECTORIES=$tmp_root/nogit MANAGED_DIR=$managed_dir \
-		"$repo/install.sh" vm-instructions "$src" >/dev/null 2>&1; then
-		fail "${FUNCNAME[0]}" "vm-instructions from a non-git copy exited 0"
-		return
-	fi
+	local code=0 err
+	err=$(GIT_CEILING_DIRECTORIES=$tmp_root/nogit MANAGED_DIR=$managed_dir \
+		"$repo/install.sh" vm-instructions "$src" 2>&1 >/dev/null) || code=$?
+	[[ $code -eq 1 ]] || { fail "${FUNCNAME[0]}" "exited $code, want 1"; return; }
+	[[ "$err" == "installing instructions: $src is not a git checkout" ]] ||
+		{ fail "${FUNCNAME[0]}" "printed '$err'"; return; }
 	diff -r "$before" "$managed_dir" >/dev/null || { fail "${FUNCNAME[0]}" "managed files changed"; return; }
 
 	echo "PASS ${FUNCNAME[0]}"

@@ -26,12 +26,16 @@ link() {
 	ln -s "$src" "$dst"
 }
 
+write_commit() {
+	printf '%s\n' "$2" >"$1"
+	chmod 0644 "$1"
+}
+
 record_commit() {
 	local commit
 
 	commit=$(git -C "$2" rev-parse HEAD)
-	printf '%s\n' "$commit" >"$1"
-	chmod 0644 "$1"
+	write_commit "$1" "$commit"
 }
 
 desktop() {
@@ -50,14 +54,17 @@ desktop() {
 }
 
 install_instructions() {
-	local src=$1 skill file link
+	local src=$1 skill file link commit
 
 	link=$(find "$src/CLAUDE.md" "$src/skills" -type l -print -quit)
 	if [[ -n "$link" ]]; then
 		echo "installing instructions: $link is a symlink" >&2
 		exit 1
 	fi
-	git -C "$src" rev-parse HEAD >/dev/null
+	if ! commit=$(git -C "$src" rev-parse HEAD 2>/dev/null); then
+		echo "installing instructions: $src is not a git checkout" >&2
+		exit 1
+	fi
 
 	rm -rf "$managed_dir/.claude/skills"
 	install -D -m 0644 "$src/CLAUDE.md" "$managed_dir/CLAUDE.md"
@@ -68,7 +75,7 @@ install_instructions() {
 		done < <(cd "$src/skills/$skill" && find . -type f -not -path '*/__pycache__/*' -printf '%P\0')
 	done
 
-	record_commit "$managed_dir/instructions-commit" "$src"
+	write_commit "$managed_dir/instructions-commit" "$commit"
 }
 
 vm() {

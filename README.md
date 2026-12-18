@@ -7,6 +7,7 @@ Taylor's Claude Code configuration: global instructions, skills, and settings. C
 | `CLAUDE.md` | Global instructions |
 | `skills/card`, `skills/project`, `skills/refine`, `skills/retro` | Skills |
 | `skills/audit` | `/audit` runs `xena audit`, explains each drift, and checks Claude config drift the binary cannot |
+| `skills/beta` | `/beta` runs a Beta session that Maple's Beta tab starts: it changes Maple and dotclaude in the beta worktrees, runs a quick check, and pushes each change straight to `beta` |
 | `skills/repo-security-review` | `/repo-security-review` reviews a whole repo and files each weakness as one Jira card, listing every place it appears |
 | `settings/desktop.json` | Desktop `~/.claude/settings.json`: permission prompts, sandbox on, no unsandboxed retries, write access to each repo's `.git` |
 | `settings/vm-managed.json`, `settings/vm-managed-mcp.json` | Xena VM managed settings and MCP servers, installed root-owned as `/etc/claude-code/managed-settings.json` and `managed-mcp.json` |

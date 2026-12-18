@@ -46,9 +46,12 @@ syntax:
 		python3 \
 		-c 'import sys, yaml; [yaml.safe_load(open(p)) for p in sys.argv[1:]]'
 
+SCAN ?= .
+
 .PHONY: secrets
 secrets:
 	@go run github.com/zricethezav/gitleaks/v8@$(gitleaks_version) git \
 		--redact \
 		--no-banner \
-		.
+		$(if $(SINCE),--log-opts=$(SINCE)..HEAD) \
+		$(SCAN)

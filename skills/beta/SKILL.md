@@ -29,7 +29,12 @@ list worktrees it could not create under `Maple could not create these worktrees
      changed files>`. Never run tests under `test/live/`, `make pre-pr`, `make try`, `make run`, or `make test-e2e`.
      If `node` is not found, load nvm in the same command: `. ~/.nvm/nvm.sh && nvm use default >/dev/null &&
      <command>`.
-   - dotclaude: `make shellcheck syntax test-python test-scripts`. Add `make test-install` when `install.sh` changed.
+   - dotclaude: `make shellcheck syntax test-python test-scripts` and `make secrets SINCE=origin/beta`. Add
+     `make test-install` when `install.sh` changed.
+   - maple: also scan the new commits for leaked secrets with dotclaude's pinned scanner:
+     `make -C <dotclaude worktree> secrets SCAN=<maple worktree> SINCE=origin/beta`.
+   - Commit first, then scan, then push. If the scan finds a secret, remove it and rewrite the unpushed commits before
+     pushing; never push a commit the scan flagged.
 5. **Commit and push.** Make one commit per change, with a plain summary, a `Beta-Session: <session name>` trailer, and
    the Co-Authored-By line from this session's attribution instructions. The name and summary come from Taylor's
    words, so write the message to a new scratchpad file with the Write tool and commit with `git commit -F <file>`,

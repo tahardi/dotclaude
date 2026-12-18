@@ -81,6 +81,17 @@ class TestBetaSkill(unittest.TestCase):
         for span in vitest:
             self.assertIn("--project node --project web", span, f"{span} can run the live tests")
 
+    def test_quick_check_scans_both_repos_for_secrets(self):
+        # given
+        skill = read_skill()
+
+        # when
+        spans = command_spans(skill)
+
+        # then
+        self.assertIn("make secrets SINCE=origin/beta", spans)
+        self.assertIn("make -C <dotclaude worktree> secrets SCAN=<maple worktree> SINCE=origin/beta", spans)
+
     def test_commits_take_the_message_from_a_file(self):
         # given
         skill = read_skill()

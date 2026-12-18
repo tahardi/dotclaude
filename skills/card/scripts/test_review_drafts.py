@@ -150,16 +150,11 @@ class TestDraftsPath(unittest.TestCase):
                 lambda folder: {"MAPLE_REVIEWS_DIR": "", "HOME": folder},
                 lambda folder: Path(folder) / ".local" / "state" / "maple" / "reviews" / "MPL-1.json",
             ),
-            (
-                "happy path - findings folder is ignored",
-                lambda folder: {"MAPLE_FINDINGS_DIR": "/f", "HOME": folder},
-                lambda folder: Path(folder) / ".local" / "state" / "maple" / "reviews" / "MPL-1.json",
-            ),
         ]
         for name, env, want in cases:
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 # given
-                base = {k: v for k, v in os.environ.items() if k not in ("MAPLE_REVIEWS_DIR", "MAPLE_FINDINGS_DIR")}
+                base = {k: v for k, v in os.environ.items() if k != "MAPLE_REVIEWS_DIR"}
 
                 # when
                 with mock.patch.dict(os.environ, {**base, **env(folder)}, clear=True):

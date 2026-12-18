@@ -42,8 +42,9 @@ LINE 2 — Context & plan usage limits
                        tokens = total_input_tokens, or input_tokens +
                        cache_creation + cache_read when it is missing.
                        window = tokens * 100 / used_percentage, to the
-                       nearest 1k; context_window_size when the percent
-                       is missing or 0. Auto-compact off shows the full window.
+                       nearest 1k, at most context_window_size, which is
+                       used when the percent is missing or 0.
+                       Auto-compact off shows the full window.
                      Shows "⚠ N%" warning when remaining_percentage < 30%.
 
   Usage limits below show for subscribers only, after the first reply.
@@ -249,7 +250,7 @@ format_tokens() {
 
 # Pre-declare so a malformed stdin JSON leaves them empty rather than unset.
 current_dir="" model_name="" session_id="" git_worktree=""
-context_window_size=0 context_tokens=0 compact_window=0
+context_window_size=0 current_context_tokens=0 compact_window=0
 used_percentage="" remaining_percentage="" five_hour_util="" five_hour_epoch="" seven_day_util="" seven_day_epoch=""
 
 while IFS= read -r -d '' key && IFS= read -r -d '' value; do
@@ -266,10 +267,12 @@ done < <(jq -j '
   (.context_window.total_input_tokens // ((.context_window.current_usage // {})
     | (.input_tokens // 0) + (.cache_creation_input_tokens // 0) + (.cache_read_input_tokens // 0))) as $tokens
   | (.context_window.used_percentage // 0) as $pct
-  | kv("context_tokens";     $tokens),
+  | (.context_window.context_window_size // 0) as $size
+  | kv("current_context_tokens"; $tokens),
   kv("compact_window";       if $pct > 0 and $tokens > 0
                                then ($tokens * 100 / $pct / 1000 | round) * 1000
-                               else .context_window.context_window_size // 0 end),
+                                 | if $size > 0 then [., $size] | min else . end
+                               else $size end),
   kv("five_hour_util";       .rate_limits.five_hour.used_percentage // ""),
   kv("five_hour_epoch";      .rate_limits.five_hour.resets_at // ""),
   kv("seven_day_util";       .rate_limits.seven_day.used_percentage // ""),
@@ -278,8 +281,6 @@ done < <(jq -j '
 
 current_dir=${current_dir/#$HOME/\~}
 
-# Current usage (per-turn token breakdown from the last API call)
-current_context_tokens=$context_tokens
 context_percentage=""
 
 if [ "$current_context_tokens" -gt 0 ]; then

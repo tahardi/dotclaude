@@ -46,6 +46,16 @@ class TestStatusline(unittest.TestCase):
                 "/1.000M",
             ),
             (
+                "zero used_percentage",
+                {"context_window_size": 1000000, "total_input_tokens": 300000, "used_percentage": 0},
+                "300k/1.000M",
+            ),
+            (
+                "caps the window at the context window size",
+                {"context_window_size": 1000000, "total_input_tokens": 300000, "used_percentage": 0.05},
+                "300k/1.000M",
+            ),
+            (
                 "no tokens",
                 {"context_window_size": 1000000, "total_input_tokens": 0},
                 "--/1.000M",
@@ -67,6 +77,21 @@ class TestStatusline(unittest.TestCase):
                     },
                 },
                 "300k/500k",
+            ),
+            (
+                "total input tokens win over current usage",
+                {
+                    "context_window_size": 1000000,
+                    "total_input_tokens": 300000,
+                    "used_percentage": 60,
+                    "current_usage": {"input_tokens": 1000},
+                },
+                "300k/500k",
+            ),
+            (
+                "null current usage after compact",
+                {"context_window_size": 1000000, "current_usage": None},
+                "--/1.000M",
             ),
         ]
         for name, context_window, want in cases:

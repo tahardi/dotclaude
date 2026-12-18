@@ -210,12 +210,134 @@ test_non_git_copy_records_nothing() {
 		fi
 	done
 
-	for record in "$claude_dir/dotclaude-commit" "$managed_dir/dotclaude-commit"; do
+	for record in "$claude_dir/dotclaude-commit" "$managed_dir/dotclaude-commit" "$managed_dir/instructions-commit"; do
 		[[ ! -e "$record" ]] || { fail "${FUNCNAME[0]}" "$record written without a commit"; return; }
 	done
 
-	[[ -L "$claude_dir/CLAUDE.md" && -f "$managed_dir/CLAUDE.md" ]] ||
+	[[ -L "$claude_dir/CLAUDE.md" && -f "$managed_dir/managed-settings.json" ]] ||
 		{ fail "${FUNCNAME[0]}" "install stopped before recording the commit"; return; }
+	[[ ! -e "$managed_dir/CLAUDE.md" && ! -e "$managed_dir/.claude/skills" ]] ||
+		{ fail "${FUNCNAME[0]}" "vm replaced the instructions without a commit"; return; }
+
+	echo "PASS ${FUNCNAME[0]}"
+}
+
+vm_install() {
+	MANAGED_DIR=$1 VM_HOME=$2 "$repo/install.sh" vm >/dev/null
+}
+
+source_copy() {
+	local dst=$1
+	git clone -q "$repo" "$dst"
+	git -C "$dst" checkout -q "$(git -C "$repo" rev-parse HEAD)"
+}
+
+commit_all() {
+	git -C "$1" add -A
+	git -C "$1" -c user.name=test -c user.email=test@example.com -c commit.gpgsign=false commit -q -m change
+}
+
+test_vm_instructions_copies_only_instructions() {
+	local managed_dir=$tmp_root/instr/etc/claude-code vm_home=$tmp_root/instr/home/dev src=$tmp_root/src
+	local before=$tmp_root/instr/before file
+	mkdir -p "$vm_home"
+	vm_install "$managed_dir" "$vm_home"
+	cp -a "$managed_dir" "$before"
+
+	source_copy "$src"
+	echo beta >>"$src/CLAUDE.md"
+	echo beta >>"$src/skills/card/SKILL.md"
+	commit_all "$src"
+
+	MANAGED_DIR=$managed_dir "$repo/install.sh" vm-instructions "$src" >/dev/null ||
+		{ fail "${FUNCNAME[0]}" "vm-instructions exited non-zero"; return; }
+
+	for file in CLAUDE.md skills/card/SKILL.md; do
+		local dst=$managed_dir/$file
+		[[ $file == skills/* ]] && dst=$managed_dir/.claude/$file
+		[[ -f "$dst" && ! -L "$dst" ]] || { fail "${FUNCNAME[0]}" "$dst is not a regular file"; return; }
+		cmp -s "$src/$file" "$dst" || { fail "${FUNCNAME[0]}" "$dst differs from the source copy"; return; }
+		[[ "$(stat -c %a "$dst")" == 644 ]] || { fail "${FUNCNAME[0]}" "$dst mode is not 644"; return; }
+	done
+	for file in managed-settings.json managed-mcp.json statusline.sh dotclaude-commit; do
+		cmp -s "$before/$file" "$managed_dir/$file" || { fail "${FUNCNAME[0]}" "$file changed"; return; }
+	done
+	[[ "$(cat "$managed_dir/instructions-commit")" == "$(git -C "$src" rev-parse HEAD)" ]] ||
+		{ fail "${FUNCNAME[0]}" "instructions-commit does not hold the source HEAD"; return; }
+
+	echo "PASS ${FUNCNAME[0]}"
+}
+
+test_vm_instructions_drops_skills_the_source_lacks() {
+	local managed_dir=$tmp_root/drop/etc/claude-code
+	mkdir -p "$managed_dir/.claude/skills/stale"
+	echo stale >"$managed_dir/.claude/skills/stale/SKILL.md"
+
+	MANAGED_DIR=$managed_dir "$repo/install.sh" vm-instructions >/dev/null ||
+		{ fail "${FUNCNAME[0]}" "vm-instructions exited non-zero"; return; }
+
+	[[ ! -e "$managed_dir/.claude/skills/stale" ]] || { fail "${FUNCNAME[0]}" "stale skill kept"; return; }
+	[[ -f "$managed_dir/.claude/skills/card/SKILL.md" ]] || { fail "${FUNCNAME[0]}" "card skill not installed"; return; }
+
+	echo "PASS ${FUNCNAME[0]}"
+}
+
+test_vm_instructions_refuses_symlinks() {
+	local managed_dir=$tmp_root/links/etc/claude-code vm_home=$tmp_root/links/home/dev
+	local before=$tmp_root/links/before case src link code err n=0
+	mkdir -p "$vm_home"
+	vm_install "$managed_dir" "$vm_home"
+	cp -a "$managed_dir" "$before"
+
+	for case in CLAUDE.md skills skills/card skills/card/SKILL.md; do
+		n=$((n + 1))
+		src=$tmp_root/links/src$n
+		source_copy "$src"
+		link=$src/$case
+		rm -rf "$link"
+		ln -s /etc/hostname "$link"
+
+		code=0
+		err=$(MANAGED_DIR=$managed_dir "$repo/install.sh" vm-instructions "$src" 2>&1 >/dev/null) || code=$?
+		[[ $code -eq 1 ]] || { fail "${FUNCNAME[0]}" "linked $case exited $code, want 1"; return; }
+		[[ "$err" == "installing instructions: $link is a symlink" ]] ||
+			{ fail "${FUNCNAME[0]}" "linked $case printed '$err'"; return; }
+		diff -r "$before" "$managed_dir" >/dev/null ||
+			{ fail "${FUNCNAME[0]}" "linked $case changed the managed files"; return; }
+	done
+
+	echo "PASS ${FUNCNAME[0]}"
+}
+
+test_vm_instructions_from_non_git_copy_changes_nothing() {
+	local managed_dir=$tmp_root/nogit/etc/claude-code vm_home=$tmp_root/nogit/home/dev
+	local before=$tmp_root/nogit/before src=$tmp_root/nogit/src
+	mkdir -p "$vm_home" "$src"
+	vm_install "$managed_dir" "$vm_home"
+	cp -a "$managed_dir" "$before"
+	cp -r "$repo"/{CLAUDE.md,skills} "$src/"
+	echo beta >>"$src/CLAUDE.md"
+
+	local code=0 err
+	err=$(GIT_CEILING_DIRECTORIES=$tmp_root/nogit MANAGED_DIR=$managed_dir \
+		"$repo/install.sh" vm-instructions "$src" 2>&1 >/dev/null) || code=$?
+	[[ $code -eq 1 ]] || { fail "${FUNCNAME[0]}" "exited $code, want 1"; return; }
+	[[ "$err" == "installing instructions: $src is not a git checkout" ]] ||
+		{ fail "${FUNCNAME[0]}" "printed '$err'"; return; }
+	diff -r "$before" "$managed_dir" >/dev/null || { fail "${FUNCNAME[0]}" "managed files changed"; return; }
+
+	echo "PASS ${FUNCNAME[0]}"
+}
+
+test_vm_records_both_commits() {
+	local managed_dir=$tmp_root/both/etc/claude-code vm_home=$tmp_root/both/home/dev file
+	mkdir -p "$vm_home"
+	vm_install "$managed_dir" "$vm_home"
+
+	for file in dotclaude-commit instructions-commit; do
+		[[ "$(cat "$managed_dir/$file")" == "$(git -C "$repo" rev-parse HEAD)" ]] ||
+			{ fail "${FUNCNAME[0]}" "$file does not hold HEAD"; return; }
+	done
 
 	echo "PASS ${FUNCNAME[0]}"
 }
@@ -228,7 +350,8 @@ test_unknown_target() {
 		code=0
 		err=$(CLAUDE_DIR=$claude_dir "$repo/install.sh" $target 2>&1 >/dev/null) || code=$?
 		[[ $code -eq 2 ]] || { fail "${FUNCNAME[0]}" "target '$target' exited $code, want 2"; return; }
-		[[ "$err" == "usage: install.sh desktop|vm" ]] || { fail "${FUNCNAME[0]}" "target '$target' printed '$err'"; return; }
+		[[ "$err" == "usage: install.sh desktop|vm|vm-instructions [SRC]" ]] ||
+			{ fail "${FUNCNAME[0]}" "target '$target' printed '$err'"; return; }
 	done
 
 	echo "PASS ${FUNCNAME[0]}"
@@ -242,5 +365,10 @@ test_desktop_records_commit
 test_vm_installs_managed_files
 test_vm_links_user_skills
 test_non_git_copy_records_nothing
+test_vm_instructions_copies_only_instructions
+test_vm_instructions_drops_skills_the_source_lacks
+test_vm_instructions_refuses_symlinks
+test_vm_instructions_from_non_git_copy_changes_nothing
+test_vm_records_both_commits
 test_unknown_target
 exit "$((failures > 0))"

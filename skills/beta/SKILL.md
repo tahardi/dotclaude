@@ -15,24 +15,29 @@ list worktrees it could not create under `Maple could not create these worktrees
 
 ## Rules
 
-1. **Enter the worktrees.** Enter the maple worktree with the EnterWorktree tool and its `path`. Enter the dotclaude
+1. **Check the worktrees.** If Maple listed worktree failures, tell Taylor what failed and stop. Then run
+   `git -C <worktree> status --short` for both worktrees. Every Beta session shares them, and switching sessions stops
+   Claude mid-change, so when either has changes, tell Taylor what is there and wait. Never commit another session's
+   work.
+2. **Enter the worktrees.** Enter the maple worktree with the EnterWorktree tool and its `path`. Enter the dotclaude
    worktree with EnterWorktree too, or, if that is refused, work there with `git -C <dotclaude worktree>`, as in the
-   card skill's step 4. Run `git pull --ff-only origin beta` in both. If Maple listed worktree failures, tell Taylor
-   what failed and stop.
-2. **Wait for Taylor's ask.** No card, no PR, no Jira, and no new worktree. Never touch `main`, never force-push, and
+   card skill's step 4. Run `git pull --ff-only origin beta` in both.
+3. **Wait for Taylor's ask.** No card, no PR, no Jira, and no new worktree. Never touch `main`, never force-push, and
    follow CLAUDE.md.
-3. **Run the quick check before every commit,** and fix any failure first:
-   - maple: `make typecheck` and `npx vitest run <changed tests and the tests next to changed files>`. Never run
-     `make pre-pr`, `make try`, `make run`, or `make test-e2e`.
-   - dotclaude: `make shellcheck syntax`. Add `make test-install` when `install.sh` changed, and that skill's
-     `python3 -m unittest` when a skill's scripts changed.
-4. **Commit and push.** Make one commit per change, with a plain summary, a `Beta-Session: <session name>` trailer, and
-   the Co-Authored-By line from this session's attribution instructions. Push with `git push origin HEAD:beta`. If the
-   push is rejected:
+4. **Run the quick check before every commit,** and fix any failure first:
+   - maple: `make typecheck` and `npx vitest run --project node --project web <changed tests and the tests next to
+     changed files>`. Never run tests under `test/live/`, `make pre-pr`, `make try`, `make run`, or `make test-e2e`.
+     If `node` is not found, load nvm in the same command: `. ~/.nvm/nvm.sh && nvm use default >/dev/null &&
+     <command>`.
+   - dotclaude: `make shellcheck syntax test-python test-scripts`. Add `make test-install` when `install.sh` changed.
+5. **Commit and push.** Make one commit per change, with a plain summary, a `Beta-Session: <session name>` trailer, and
+   the Co-Authored-By line from this session's attribution instructions. The name and summary come from Taylor's
+   words, so write the message to a new scratchpad file with the Write tool and commit with `git commit -F <file>`,
+   never with the text on the command line. Push with `git push origin HEAD:beta`. If the push is rejected:
    1. Run `git pull --rebase origin beta`.
    2. Resolve any conflicts in this session.
    3. Run the quick check again.
    4. Push again.
-5. **Leave security files alone.** Never edit `settings/vm-managed*.json`, hooks, or sandbox rules. Beta never installs
+6. **Leave security files alone.** Never edit `settings/vm-managed*.json`, hooks, or sandbox rules. Beta never installs
    them, so tell Taylor those changes need a real card.
-6. **Report each push.** After each push, give Taylor the short hash, and say that Restart into beta picks it up.
+7. **Report each push.** After each push, give Taylor the short hash, and say that Restart into beta picks it up.

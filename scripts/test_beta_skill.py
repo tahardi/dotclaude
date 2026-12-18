@@ -1,0 +1,93 @@
+import fnmatch
+import json
+import os
+import re
+import subprocess
+import unittest
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+VM_MANAGED = os.path.join(REPO, "settings", "vm-managed.json")
+BETA_SKILL = os.path.join(REPO, "skills", "beta", "SKILL.md")
+
+
+def read_skill():
+    with open(BETA_SKILL) as f:
+        return f.read()
+
+
+def read_settings():
+    with open(VM_MANAGED) as f:
+        return json.load(f)
+
+
+def command_spans(skill):
+    return [span for span in re.findall(r"`([^`]+)`", skill) if re.match(r"(git|gh|make|npx) ", span)]
+
+
+class TestBetaSkill(unittest.TestCase):
+    def test_frontmatter(self):
+        # given
+        skill = read_skill()
+
+        # when
+        front = skill.split("---")[1]
+
+        # then
+        self.assertIn("\nname: beta\n", front)
+        self.assertIn("\ndisable-model-invocation: true\n", front)
+        self.assertIn("\nargument-hint: <maple worktree> <dotclaude worktree> <session name>\n", front)
+
+    def test_commands_pass_the_vm_deny_rules(self):
+        # given
+        deny = [rule[5:-1] for rule in read_settings()["permissions"]["deny"] if rule.startswith("Bash(")]
+
+        # when
+        spans = command_spans(read_skill())
+
+        # then
+        self.assertTrue(spans)
+        for span in spans:
+            with self.subTest(span):
+                blocked = [rule for rule in deny if fnmatch.fnmatchcase(span, rule)]
+                self.assertEqual(blocked, [], f"VM denies {span}")
+
+    def test_pushes_pass_the_push_delete_hook(self):
+        # given
+        hook = read_settings()["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+
+        # when
+        pushes = [span for span in command_spans(read_skill()) if span.startswith("git push")]
+
+        # then
+        self.assertEqual(pushes, ["git push origin HEAD:beta"])
+        for push in pushes:
+            with self.subTest(push):
+                payload = json.dumps({"tool_input": {"command": push}})
+                result = subprocess.run(["sh", "-c", hook], input=payload, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_quick_check_never_runs_live_tests(self):
+        # given
+        skill = read_skill()
+
+        # when
+        vitest = [span for span in command_spans(skill) if span.startswith("npx vitest")]
+
+        # then
+        self.assertTrue(vitest)
+        for span in vitest:
+            self.assertIn("--project node --project web", span, f"{span} can run the live tests")
+
+    def test_commits_take_the_message_from_a_file(self):
+        # given
+        skill = read_skill()
+
+        # when
+        commits = [span for span in command_spans(skill) if span.startswith("git commit")]
+
+        # then
+        self.assertEqual(commits, ["git commit -F <file>"])
+
+
+if __name__ == "__main__":
+    unittest.main()

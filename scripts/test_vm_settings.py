@@ -606,8 +606,13 @@ class TestVmSettings(unittest.TestCase):
             self.assertTrue(off, f"{plugin}/{feature}: {got}")
         self.assertEqual(settings["env"]["DO_NOT_TRACK"], "1")
         self.assertLessEqual(
-            {m["source"]["repo"] for m in settings["extraKnownMarketplaces"].values()},
+            {m["source"]["repo"] for m in settings["extraKnownMarketplaces"].values()} - {"tahardi/anchorhold"},
             {p["source"].removeprefix("github:") for p in read_plugins()},
+        )
+        self.assertIs(settings["enabledPlugins"].get("anchorhold@anchorhold"), True)
+        self.assertEqual(
+            settings["extraKnownMarketplaces"].get("anchorhold"),
+            {"source": {"source": "github", "repo": "tahardi/anchorhold"}},
         )
         self.assertTrue(skills)
         self.assertLessEqual(skills, set(settings["permissions"]["deny"]))

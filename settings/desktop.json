@@ -131,7 +131,8 @@
     "ponytail@ponytail": true,
     "claude-mem@thedotmack": true,
     "gh-cli@trailofbits": true,
-    "expo@claude-plugins-official": true
+    "expo@claude-plugins-official": true,
+    "anchorhold@anchorhold": true
   },
   "extraKnownMarketplaces": {
     "trailofbits": {
@@ -156,6 +157,12 @@
       "source": {
         "source": "github",
         "repo": "JuliusBrussee/caveman"
+      }
+    },
+    "anchorhold": {
+      "source": {
+        "source": "github",
+        "repo": "tahardi/anchorhold"
       }
     }
   },

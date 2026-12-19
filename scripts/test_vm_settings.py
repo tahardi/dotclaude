@@ -442,6 +442,24 @@ class TestVmSettings(unittest.TestCase):
                 {"error": "rate_limit", "errorDetails": "limit reached, resets 3pm"},
             ),
             (
+                "long last message cut to 500 characters",
+                "StopFailure",
+                {"error": "rate_limit", "error_details": 7, "last_assistant_message": "y" * 600},
+                {"error": "rate_limit", "errorDetails": "y" * 500},
+            ),
+            (
+                "no message when the failure has none",
+                "StopFailure",
+                {"error": "rate_limit"},
+                {"error": "rate_limit", "errorDetails": None},
+            ),
+            (
+                "no message when the error type is not text",
+                "StopFailure",
+                {"error": 429, "error_details": "Too Many Requests", "last_assistant_message": "API Error"},
+                {"error": None, "errorDetails": None},
+            ),
+            (
                 "no reply from a turn that did not fail",
                 "Stop",
                 {"last_assistant_message": "All done."},

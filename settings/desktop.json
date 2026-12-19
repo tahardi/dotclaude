@@ -39,6 +39,7 @@
       "Edit(~/.bashrc)",
       "Edit(~/.zshrc)",
       "Edit(~/.ssh/**)",
+      "Edit(~/.local/share/dotclaude/**)",
       "Edit(.git/hooks/)",
       "Read(~/.ssh/**)",
       "Read(~/.gnupg/**)",

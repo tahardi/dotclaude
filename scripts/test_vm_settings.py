@@ -251,6 +251,25 @@ class TestVmSettings(unittest.TestCase):
         for rule in rules:
             self.assertNotIn(rule, desktop_deny, "keeping the desktop as the path for reviewed instruction changes")
 
+    def test_desktop_denies_edits_to_the_instructions_copy(self):
+        # given
+        settings = read_json(DESKTOP)
+        copy = "/home/bear/.local/share/dotclaude"
+
+        # when
+        deny = settings["permissions"]["deny"]
+        allow_write = [
+            p.replace("~", "/home/bear", 1).rstrip("/") for p in settings["sandbox"]["filesystem"]["allowWrite"]
+        ]
+
+        # then
+        self.assertIn("Edit(~/.local/share/dotclaude/**)", deny)
+        for path in allow_write:
+            self.assertFalse(
+                copy == path or copy.startswith(path + "/") or path.startswith(copy + "/"),
+                f"letting sandboxed commands write the instructions copy through {path}",
+            )
+
     def test_deny_rules_avoid_legacy_prefix(self):
         # given
         paths = [VM_MANAGED, DESKTOP]

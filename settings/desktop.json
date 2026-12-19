@@ -114,7 +114,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "for d in ~/Documents/code/dig-days/.git/worktrees ~/Documents/code/dotclaude/.git/worktrees ~/Documents/code/halo/.git/worktrees ~/Documents/code/health-value-dashboard/.git/worktrees ~/Documents/code/little-things/.git/worktrees ~/Documents/code/maple/.git/worktrees ~/Documents/code/trust-sandbox/.git/worktrees ~/Documents/code/xena/.git/worktrees ~/Documents/code/c/bearclave-hsm/.git/worktrees ~/Documents/code/go/bearclave/.git/worktrees ~/Documents/code/go/bearclave-chain/.git/worktrees ~/Documents/code/go/bearclave-contracts/.git/worktrees ~/Documents/code/go/bearclave-examples/.git/worktrees ~/Documents/code/go/bearclave-foundry/.git/worktrees ~/Documents/code/go/bearclave-tf/.git/worktrees ~/Documents/code/go/pluckmd/.git/worktrees ~/Documents/code/go/template/.git/worktrees ~/Documents/code/rust/bearclave-zkvm/.git/worktrees; do [ -d \"${d%/*}\" ] && mkdir -p \"$d\"; done; git config --global gc.packRefs false"
+            "command": "for d in ~/Documents/code/anchorhold/.git/worktrees ~/Documents/code/dig-days/.git/worktrees ~/Documents/code/dotclaude/.git/worktrees ~/Documents/code/halo/.git/worktrees ~/Documents/code/health-value-dashboard/.git/worktrees ~/Documents/code/little-things/.git/worktrees ~/Documents/code/maple/.git/worktrees ~/Documents/code/trust-sandbox/.git/worktrees ~/Documents/code/xena/.git/worktrees ~/Documents/code/c/bearclave-hsm/.git/worktrees ~/Documents/code/go/bearclave/.git/worktrees ~/Documents/code/go/bearclave-chain/.git/worktrees ~/Documents/code/go/bearclave-contracts/.git/worktrees ~/Documents/code/go/bearclave-examples/.git/worktrees ~/Documents/code/go/bearclave-foundry/.git/worktrees ~/Documents/code/go/bearclave-tf/.git/worktrees ~/Documents/code/go/pluckmd/.git/worktrees ~/Documents/code/go/template/.git/worktrees ~/Documents/code/rust/bearclave-zkvm/.git/worktrees; do [ -d \"${d%/*}\" ] && mkdir -p \"$d\"; done; git config --global gc.packRefs false"
           }
         ]
       }
@@ -131,7 +131,8 @@
     "ponytail@ponytail": true,
     "claude-mem@thedotmack": true,
     "gh-cli@trailofbits": true,
-    "expo@claude-plugins-official": true
+    "expo@claude-plugins-official": true,
+    "anchorhold@anchorhold": true
   },
   "extraKnownMarketplaces": {
     "trailofbits": {
@@ -157,6 +158,12 @@
         "source": "github",
         "repo": "JuliusBrussee/caveman"
       }
+    },
+    "anchorhold": {
+      "source": {
+        "source": "github",
+        "repo": "tahardi/anchorhold"
+      }
     }
   },
   "outputStyle": "default",
@@ -173,6 +180,11 @@
         "~/.cache/claude-cargo",
         "~/.cache/claude-go",
         "~/Documents/code/wts",
+        "~/Documents/code/anchorhold/.git/objects",
+        "~/Documents/code/anchorhold/.git/refs",
+        "~/Documents/code/anchorhold/.git/logs",
+        "~/Documents/code/anchorhold/.git/worktrees",
+        "~/Documents/code/anchorhold/.git/FETCH_HEAD",
         "~/Documents/code/dig-days/.git/objects",
         "~/Documents/code/dig-days/.git/refs",
         "~/Documents/code/dig-days/.git/logs",
@@ -265,6 +277,7 @@
         "~/Documents/code/rust/bearclave-zkvm/.git/FETCH_HEAD"
       ],
       "denyWrite": [
+        "~/Documents/code/anchorhold/.git/refs/heads/main",
         "~/Documents/code/dig-days/.git/refs/heads/main",
         "~/Documents/code/dotclaude/.git/refs/heads/main",
         "~/Documents/code/halo/.git/refs/heads/main",

@@ -214,6 +214,7 @@ class TestPromoteSkill(unittest.TestCase):
         # then
         self.assertIn("Keep this session's own worktrees", step)
         self.assertIn("close this vibe last", step)
+        self.assertIn("closing this one last, after the final report", skill[: skill.index("Confirm and fix the cards")])
 
     def test_creates_the_beta_worktree_when_it_is_missing(self):
         # given

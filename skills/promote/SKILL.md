@@ -91,8 +91,8 @@ the detached build worktree `make beta` resets.
 7. **Ask Taylor to push.** Never run a force push yourself: rewriting the shared beta branch is Taylor's call. Give
    Taylor this command, with `<wt>` and `<old beta>` filled in, and wait:
    `! git -C <wt> push --force-with-lease=beta:<old beta> origin beta`.
-   Then tell Taylor to close every open Beta session and start new ones: each session branch, `beta-<id>`, still holds
-   the old beta, and rebasing it would bring the dropped commits back.
+   Then tell Taylor to close every open Beta session and start new ones, closing this one last, after the final report:
+   each session branch, `beta-<id>`, still holds the old beta, and rebasing it would bring the dropped commits back.
    If the lease is rejected because beta moved, start this repo's rebase over from step 1.
 8. **Confirm and fix the cards.** Run `git -C <wt> fetch origin` and `git -C <wt> rev-parse beta origin/beta`; both
    must print the same sha. Then, on each open `from-beta` card that lists a kept commit of this repo, replace the old
@@ -103,11 +103,11 @@ the detached build worktree `make beta` resets.
 9. **Remove the Beta session worktrees.** Promoting is when Beta session worktrees go away: after the push, every
    session branch, `beta-<id>`, still holds the old beta and is done. Run `git -C <repo> worktree list --porcelain` and
    take each entry whose branch is `refs/heads/beta-<id>`. Keep this session's own worktrees, the ones it works in,
-   since removing them would pull the folder out from under this session. For each other one, run `git -C <path> status --porcelain` and
-   `git -C <path> log --oneline <old beta>..HEAD`. If either prints anything, leave that worktree and tell Taylor what
-   is there: it is work that never reached beta. Otherwise remove it with two separate commands, never joined by
-   `&&` or `;`, which the sandbox blocks: `git -C <repo> worktree remove <path>`, then
-   `git -C <repo> branch -D beta-<id>`. If the sandbox still refuses one, give Taylor the same command with `! ` in
-   front and wait. Then tell Taylor which Beta sessions to close in Maple's Vibe page: those whose session id starts
-   with a removed `<id>`, and to close this vibe last, once the report is done.
+   since removing them would pull the folder out from under this session. For each other one, run
+   `git -C <path> status --porcelain` and `git -C <path> log --oneline <old beta>..HEAD`. If either prints anything,
+   leave that worktree and tell Taylor what is there: it is work that never reached beta. Otherwise remove it with two
+   separate commands, never joined by `&&` or `;`, which the sandbox blocks: `git -C <repo> worktree remove <path>`,
+   then `git -C <repo> branch -D beta-<id>`. If the sandbox still refuses one, give Taylor the same command with `! `
+   in front and wait. Then tell Taylor which Beta sessions to close in Maple's Vibe page: those whose session id
+   starts with a removed `<id>`, and to close this vibe last, once the report is done.
 10. **Report** how many commits were dropped and kept in each repo, and which session worktrees were removed or kept.

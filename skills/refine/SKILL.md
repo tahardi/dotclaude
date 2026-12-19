@@ -11,7 +11,7 @@ Rewrite every open card in the project labeled `needs-refinement` so the /card s
 
 **Arguments:** `$ARGUMENTS`. The first word is the project key (`[A-Z][A-Z0-9]+`).
 
-**Jira helper:** `python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py` with `get KEY`, `list PROJECT [--label X]`, `versions PROJECT`, `update KEY [--description -] [--add-labels a,b] [--remove-labels c,d] [--points N] [--epic KEY] [--fix-version V]` (`--description -` reads the description from stdin), `link BLOCKER BLOCKED`, and `create PROJECT SUMMARY [--epic KEY] [--labels a,b] [--points N] [--fix-version V] [--blocked-by K1,K2] [--blocks K3]` (description on stdin). `--fix-version` takes a release name or a unique prefix of one, such as `1.0`. Never print or echo `~/.config/jira/env`.
+**Jira helper:** `python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py` with `get KEY`, `list PROJECT [--label X] [--done]`, `versions PROJECT`, `update KEY [--description -] [--add-labels a,b] [--remove-labels c,d] [--points N] [--epic KEY] [--fix-version V]` (`--description -` reads the description from stdin), `link BLOCKER BLOCKED`, and `create PROJECT SUMMARY [--epic KEY] [--labels a,b] [--points N] [--fix-version V] [--blocked-by K1,K2] [--blocks K3]` (description on stdin). `--fix-version` takes a release name or a unique prefix of one, such as `1.0`. Never print or echo `~/.config/jira/env`.
 
 ## Process
 

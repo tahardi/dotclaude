@@ -108,6 +108,28 @@ class TestBetaSkill(unittest.TestCase):
         # then
         self.assertEqual(commits, ["git commit -F <file>"])
 
+    def test_merges_main_without_rebasing(self):
+        # given
+        skill = " ".join(re.sub(r"^git -C \S+ ", "git ", span) for span in command_spans(read_skill()))
+
+        # when
+        found = [text for text in ["git merge --no-ff -F", "origin/main", "git pull --no-rebase origin beta"]
+                 if text in skill]
+
+        # then
+        self.assertEqual(found, ["git merge --no-ff -F", "origin/main", "git pull --no-rebase origin beta"])
+
+    def test_merge_runs_the_quick_check_before_pushing(self):
+        # given
+        skill = read_skill()
+
+        # when
+        merge = re.search(r"\*\*Merge main when asked\.\*\*(.*?)(?=\n\d+\. \*\*|\Z)", skill, re.S)
+
+        # then
+        self.assertIsNotNone(merge)
+        self.assertIn("rule 4", merge.group(1))
+
 
 if __name__ == "__main__":
     unittest.main()

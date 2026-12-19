@@ -22,7 +22,7 @@ list worktrees it could not create under `Maple could not create these worktrees
 2. **Enter the worktrees.** Enter the maple worktree with the EnterWorktree tool and its `path`. Never call
    EnterWorktree on the dotclaude worktree: it belongs to another repo, so the tool refuses it. Work there with
    `git -C <dotclaude worktree>` and `make -C <dotclaude worktree>`. Run `git pull --ff-only origin beta` in both.
-3. **Wait for Taylor's ask.** No card, no PR, no Jira, and no new worktree. Never touch `main`, never force-push, and
+3. **Wait for Taylor's ask.** No card, no PR, no Jira, and no new worktree. Never commit to or push `main`, never force-push, and
    follow CLAUDE.md.
 4. **Run the quick check before every commit,** and fix any failure first:
    - maple: `make typecheck` and `npx vitest run --project node --project web <changed tests and the tests next to
@@ -43,6 +43,19 @@ list worktrees it could not create under `Maple could not create these worktrees
    2. Resolve any conflicts in this session.
    3. Run the quick check again.
    4. Push again.
-6. **Leave security files alone.** Never edit `settings/desktop.json`, `settings/vm-managed*.json`, hooks, or sandbox
+6. **Merge main when asked.** When Taylor asks to merge main, do each repo in turn, maple first, where `<wt>` is that
+   repo's worktree:
+   1. Run `git -C <wt> fetch origin` and `git -C <wt> pull --ff-only origin beta`.
+   2. Skip the repo when `git -C <wt> rev-list --count beta..origin/main` prints `0`.
+   3. Write the message, `Merge main into beta` plus the trailers from rule 5, to a new scratchpad file with the Write
+      tool, then run `git -C <wt> merge --no-ff -F <file> origin/main`.
+   4. On a conflict, keep main's version of code that came from a promoted card, resolve the rest in this session, then
+      run `git -C <wt> commit -F <file>`.
+   5. Run the quick check from rule 4.
+   6. Push from `<wt>` as rule 5 says. If the push is rejected, run `git -C <wt> pull --no-rebase origin beta`, never
+      `--rebase`, which would replay main's commits onto beta. Then run the quick check again and push again.
+
+   Then report each merge as rule 8 says, and name each repo that was skipped.
+7. **Leave security files alone.** Never edit `settings/desktop.json`, `settings/vm-managed*.json`, hooks, or sandbox
    rules. Beta never installs them, so tell Taylor those changes need a real card.
-7. **Report each push.** After each push, give Taylor the short hash, and say that Restart into beta picks it up.
+8. **Report each push.** After each push, give Taylor the short hash, and say that Restart into beta picks it up.

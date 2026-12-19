@@ -70,7 +70,8 @@ class TestPromoteSkill(unittest.TestCase):
 
     def test_rebuilds_beta_on_main_and_fixes_the_cards(self):
         # given
-        commands = command_spans(read_skill())
+        rebase = read_skill().split("## Rebase")[1]
+        commands = command_spans(rebase)
 
         # when
         missing = [
@@ -82,12 +83,14 @@ class TestPromoteSkill(unittest.TestCase):
                 "git -C <wt> cherry-pick --skip",
                 "git -C <wt> switch -C beta",
                 "python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py update <key> --description - < <file>",
+                "python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py list MPL --label from-beta --done",
             ]
             if want not in commands
         ]
 
         # then
         self.assertEqual(missing, [])
+        self.assertNotIn("merge-base", rebase)
 
     def test_promote_skips_commits_of_merged_cards(self):
         # given
@@ -97,10 +100,8 @@ class TestPromoteSkill(unittest.TestCase):
         commands = command_spans(promote)
 
         # then
-        self.assertIn(
-            "git -C <repo> log --format=%s $(git -C <repo> merge-base origin/main origin/beta)..origin/main",
-            commands,
-        )
+        self.assertIn("python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py list MPL --label from-beta --done", commands)
+        self.assertNotIn("merge-base", promote)
 
     def test_follows_the_refine_template(self):
         # given

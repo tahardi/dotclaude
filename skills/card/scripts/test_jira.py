@@ -1,6 +1,7 @@
 import contextlib
 import io
 import unittest
+import urllib.parse
 from unittest import mock
 
 import jira
@@ -119,6 +120,62 @@ class TestMine(unittest.TestCase):
 
                 # then
                 self.assertEqual(want, str(raised.exception))
+
+
+class TestListCards(unittest.TestCase):
+    def test_list_cards_jql(self):
+        # given
+        cases = [
+            (
+                "done cards with a label",
+                ("MPL", "from-beta"),
+                {"done": True},
+                'project = MPL AND statusCategory = Done AND labels = "from-beta" ORDER BY key',
+            ),
+            ("open cards", ("MPL", None), {}, "project = MPL AND statusCategory != Done ORDER BY key"),
+        ]
+
+        for name, args, kwargs, want in cases:
+            paths = []
+
+            def api(method, path, body=None):
+                paths.append(path)
+                return {"issues": []}
+
+            with self.subTest(name), mock.patch.object(jira, "api", api):
+                # when
+                jira.list_cards(*args, **kwargs)
+
+                # then
+                query = urllib.parse.urlparse(paths[0]).query
+                self.assertEqual(want, urllib.parse.parse_qs(query)["jql"][0])
+
+    def test_list_usage(self):
+        # given
+        cases = [
+            ("done", ["list", "MPL", "--done"], mock.call("MPL", None, done=True)),
+            ("label and done", ["list", "MPL", "--label", "x", "--done"], mock.call("MPL", "x", done=True)),
+            ("label", ["list", "MPL", "--label", "x"], mock.call("MPL", "x", done=False)),
+        ]
+
+        for name, argv, want in cases:
+            with self.subTest(name), mock.patch.object(jira, "list_cards") as list_cards:
+                with mock.patch.object(jira.sys, "argv", ["jira.py", *argv]):
+                    # when
+                    jira.main()
+
+                # then
+                self.assertEqual([want], list_cards.call_args_list)
+
+        with self.subTest("unknown flag"), mock.patch.object(jira, "list_cards") as list_cards:
+            with mock.patch.object(jira.sys, "argv", ["jira.py", "list", "MPL", "--bogus"]):
+                # when
+                with self.assertRaises(SystemExit) as raised:
+                    jira.main()
+
+            # then
+            self.assertEqual(jira.USAGE, raised.exception.code)
+            list_cards.assert_not_called()
 
 
 if __name__ == "__main__":

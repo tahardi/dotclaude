@@ -37,12 +37,15 @@ def hook_command(event):
         + "backgroundTasks:[(.background_tasks//[])[].type|strings],"
         + "crons:((.session_crons//[])|length),"
         + "sessionId:((.session_id|strings)//null),"
-        + "source:((.source|strings)//null)}' "
+        + "source:((.source|strings)//null),"
+        + "error:((.error|strings)//null),"
+        + 'errorDetails:(if (.error|type)=="string" then '
+        + "(((.error_details|strings)//(.last_assistant_message|strings)|.[0:500])//null) else null end)}' "
         + '>> "${MAPLE_HOOKS_FILE:-/dev/null}"'
     )
 
 
-EVENTS = ["UserPromptSubmit", "Stop", "SessionStart", "Notification"]
+EVENTS = ["UserPromptSubmit", "Stop", "SessionStart", "Notification", "StopFailure"]
 XENA = "home/dev/.xena"
 MEMORY = "home/dev/.claude/projects"
 MEM = "home/dev/.claude-mem"
@@ -182,8 +185,12 @@ class TestVmSettings(unittest.TestCase):
                 rule.startswith("Read(//home/dev/.claude/projects"),
                 "keeping reviewed memory readable",
             )
-        self.assertEqual(set(hooks), {"UserPromptSubmit", "Stop", "SessionStart", "Notification", "PreToolUse"})
+        self.assertEqual(
+            set(hooks),
+            {"UserPromptSubmit", "Stop", "SessionStart", "Notification", "StopFailure", "PreToolUse"},
+        )
         self.assertEqual(hooks["Notification"][0]["matcher"], "permission_prompt")
+        self.assertNotIn("matcher", hooks["StopFailure"][0])
         self.assertEqual(hooks["PreToolUse"][0]["matcher"], "Bash")
         self.assertEqual(len(hooks["PreToolUse"][0]["hooks"]), 1)
         for event in EVENTS:
@@ -363,6 +370,8 @@ class TestVmSettings(unittest.TestCase):
                     "crons": 1,
                     "sessionId": "s1",
                     "source": "resume",
+                    "error": None,
+                    "errorDetails": None,
                 }
                 for event in EVENTS
             ],
@@ -392,6 +401,8 @@ class TestVmSettings(unittest.TestCase):
             "crons": 0,
             "sessionId": None,
             "source": None,
+            "error": None,
+            "errorDetails": None,
         }
 
         for name, payload in cases:
@@ -414,6 +425,50 @@ class TestVmSettings(unittest.TestCase):
 
                 # then
                 self.assertEqual(lines, [want], f"defaulting {name}")
+
+    def test_hook_commands_keep_the_failure_type_and_message(self):
+        # given
+        cases = [
+            (
+                "details cut to 500 characters",
+                "StopFailure",
+                {"error": "rate_limit", "error_details": "x" * 600, "last_assistant_message": "API Error"},
+                {"error": "rate_limit", "errorDetails": "x" * 500},
+            ),
+            (
+                "last message when no details",
+                "StopFailure",
+                {"error": "rate_limit", "last_assistant_message": "limit reached, resets 3pm"},
+                {"error": "rate_limit", "errorDetails": "limit reached, resets 3pm"},
+            ),
+            (
+                "no reply from a turn that did not fail",
+                "Stop",
+                {"last_assistant_message": "All done."},
+                {"error": None, "errorDetails": None},
+            ),
+        ]
+
+        for name, event, payload, want in cases:
+            with self.subTest(name), tempfile.TemporaryDirectory() as dir:
+                path = os.path.join(dir, "hooks.jsonl")
+                env = {**os.environ, "MAPLE_TAB_ID": "tab-1", "MAPLE_HOOKS_FILE": path}
+
+                # when
+                subprocess.run(
+                    ["sh", "-c", hook_command(event)],
+                    input=json.dumps(payload),
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+
+                with open(path) as f:
+                    line = json.loads(f.read())
+
+                # then
+                self.assertEqual({k: line[k] for k in want}, want, f"keeping {name}")
 
     def test_hook_commands_write_nothing_without_the_events_file(self):
         # given

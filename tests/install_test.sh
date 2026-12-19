@@ -39,6 +39,7 @@ test_desktop_links_files() {
 		"skills/retro:skills/retro" \
 		"skills/audit:skills/audit" \
 		"skills/beta:skills/beta" \
+		"skills/promote:skills/promote" \
 		"skills/repo-security-review:skills/repo-security-review"; do
 		src=$repo/${pair%%:*}
 		dst=$claude_dir/${pair#*:}
@@ -143,6 +144,7 @@ test_vm_installs_managed_files() {
 		"skills/card/security-checklist.md:.claude/skills/card/security-checklist.md" \
 		"skills/audit/SKILL.md:.claude/skills/audit/SKILL.md" \
 		"skills/beta/SKILL.md:.claude/skills/beta/SKILL.md" \
+		"skills/promote/SKILL.md:.claude/skills/promote/SKILL.md" \
 		"skills/repo-security-review/SKILL.md:.claude/skills/repo-security-review/SKILL.md" \
 		"skills/retro/SKILL.md:.claude/skills/retro/SKILL.md"; do
 		src=$repo/${pair%%:*}

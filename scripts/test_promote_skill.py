@@ -1,0 +1,145 @@
+import fnmatch
+import json
+import os
+import re
+import subprocess
+import unittest
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DESKTOP = os.path.join(REPO, "settings", "desktop.json")
+VM_MANAGED = os.path.join(REPO, "settings", "vm-managed.json")
+PROMOTE_SKILL = os.path.join(REPO, "skills", "promote", "SKILL.md")
+
+
+def read_skill():
+    with open(PROMOTE_SKILL) as f:
+        return f.read()
+
+
+def read_settings(path):
+    with open(path) as f:
+        return json.load(f)
+
+
+def spans(skill):
+    return re.findall(r"`([^`]+)`", skill)
+
+
+def command_spans(skill):
+    return [span for span in spans(skill) if re.match(r"(git|gh|python3|make) ", span)]
+
+
+class TestPromoteSkill(unittest.TestCase):
+    def test_frontmatter(self):
+        # given
+        skill = read_skill()
+
+        # when
+        front = skill.split("---")[1]
+
+        # then
+        self.assertIn("\nname: promote\n", front)
+        self.assertIn('\nargument-hint: "[rebase]"\n', front)
+        self.assertIn("\ndisable-model-invocation: true\n", front)
+
+    def test_lists_beta_commits_of_both_repos(self):
+        # given
+        skill = read_skill()
+
+        # when
+        found = [text for text in ["origin/main..origin/beta", "~/Documents/code/maple", "~/Documents/code/dotclaude"]
+                 if text in skill]
+
+        # then
+        self.assertEqual(found, ["origin/main..origin/beta", "~/Documents/code/maple", "~/Documents/code/dotclaude"])
+
+    def test_rebases_the_beta_session_worktrees(self):
+        # given
+        skill = read_skill()
+
+        # when
+        named = [wt for wt in ["maple-beta-work", "dotclaude-beta"] if wt in skill]
+
+        # then
+        self.assertEqual(named, ["maple-beta-work", "dotclaude-beta"])
+        self.assertNotIn("wts/maple-beta ", skill)
+
+    def test_follows_the_refine_template(self):
+        # given
+        skill = read_skill()
+
+        # when
+        found = [text for text in ["${CLAUDE_SKILL_DIR}/../refine/SKILL.md", "**Beta commits:**"] if text in skill]
+
+        # then
+        self.assertEqual(found, ["${CLAUDE_SKILL_DIR}/../refine/SKILL.md", "**Beta commits:**"])
+
+    def test_files_cards_in_the_active_sprint(self):
+        # given
+        skill = read_skill()
+
+        # when
+        creates = [span for span in spans(skill) if "jira.py create" in span]
+
+        # then
+        self.assertTrue(creates)
+        for span in creates:
+            with self.subTest(span):
+                self.assertIn('MPL "$(cat ', span)
+                self.assertIn("--labels from-beta", span)
+        self.assertIn("jira.py sprint-add MPL", skill)
+
+    def test_commands_pass_the_desktop_and_vm_deny_rules(self):
+        # given
+        rules = [
+            (path, rule[5:-1])
+            for path in [DESKTOP, VM_MANAGED]
+            for rule in read_settings(path)["permissions"]["deny"]
+            if rule.startswith("Bash(")
+        ]
+
+        # when
+        commands = command_spans(read_skill())
+
+        # then
+        self.assertTrue(commands)
+        for span in commands:
+            with self.subTest(span):
+                blocked = [(path, rule) for path, rule in rules if fnmatch.fnmatchcase(span, rule)]
+                self.assertEqual(blocked, [], f"denying {span}")
+
+    def test_commands_pass_the_desktop_and_vm_push_hooks(self):
+        # given
+        entries = [e for path in [DESKTOP, VM_MANAGED] for e in read_settings(path)["hooks"]["PreToolUse"]]
+        hooks = [h["command"] for e in entries if e["matcher"] == "Bash" for h in e["hooks"]]
+
+        # when
+        commands = [span for span in command_spans(read_skill()) if span.startswith("git ")]
+
+        # then
+        self.assertTrue(hooks)
+        self.assertTrue(commands)
+        for hook in hooks:
+            for span in commands:
+                with self.subTest(hook=hook, span=span):
+                    payload = json.dumps({"tool_input": {"command": span}})
+                    result = subprocess.run(["sh", "-c", hook], input=payload, capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_taylor_runs_the_force_push(self):
+        # given
+        skill = read_skill()
+
+        # when
+        pushes = [span for span in spans(skill) if "push" in span and "force" in span]
+
+        # then
+        self.assertTrue(pushes)
+        for span in pushes:
+            with self.subTest(span):
+                self.assertTrue(span.startswith("! git -C "), span)
+                self.assertIn("--force-with-lease=beta:<old beta> origin beta", span)
+
+
+if __name__ == "__main__":
+    unittest.main()

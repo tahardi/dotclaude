@@ -130,6 +130,20 @@ class TestBetaSkill(unittest.TestCase):
         self.assertIsNotNone(merge)
         self.assertIn("rule 4", merge.group(1))
 
+    def test_starts_on_an_ask_from_maple(self):
+        # given
+        skill = " ".join(read_skill().split())
+        expected = [
+            "a line that starts with `Ask:`",
+            "An `Ask:` line in the arguments is Taylor's ask: start on it after rule 2.",
+        ]
+
+        # when
+        found = [text for text in expected if text in skill]
+
+        # then
+        self.assertEqual(found, expected)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -8,7 +8,7 @@ disable-model-invocation: true
 # Beta Session
 
 Maple started this session from its Vibe page. Taylor asks for changes to Maple or dotclaude here, and each change lands
-straight on the `beta` branch, with no card and no PR. Taylor tries it with Restart into beta.
+straight on the `beta` branch, with no card and no PR. Taylor tries it with Restart into Vibemode.
 
 **Arguments:** the maple worktree, the dotclaude worktree, then the session name, which starts with `Vibe:`. Maple may
 list worktrees it could not create under `Maple could not create these worktrees:`. When Maple's Merge main button
@@ -55,10 +55,11 @@ starts the session, the arguments end with a line that starts with `Ask:`.
    4. On a conflict, keep main's version of code that came from a promoted card, resolve the rest in this session, then
       run `git -C <wt> commit -F <file>`.
    5. Run the quick check from rule 4.
-   6. Push from `<wt>` as rule 5 says. If the push is rejected, run `git -C <wt> pull --no-rebase origin beta`, never
-      `--rebase`, which would replay main's commits onto beta. Then run the quick check again and push again.
+   6. Push from `<wt>` with rule 5's push command, skipping its rebase: rebasing a merge commit drops the merge. If
+      the push is rejected, run `git -C <wt> pull --no-rebase origin beta`, never `--rebase`, which would replay main's
+      commits onto beta. Then run the quick check again and push again.
 
    Then report each merge as rule 8 says, and name each repo that was skipped.
 7. **Leave security files alone.** Never edit `settings/desktop.json`, `settings/vm-managed*.json`, hooks, or sandbox
    rules. Beta never installs them, so tell Taylor those changes need a real card.
-8. **Report each push.** After each push, give Taylor the short hash, and say that Restart into beta picks it up.
+8. **Report each push.** After each push, give Taylor the short hash, and say that Restart into Vibemode picks it up.

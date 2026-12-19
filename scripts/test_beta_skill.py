@@ -167,6 +167,28 @@ class TestBetaSkill(unittest.TestCase):
         # then
         self.assertTrue(found)
 
+    def test_merge_main_pushes_without_rebasing(self):
+        # given
+        skill = " ".join(read_skill().split())
+
+        # when
+        merge = re.search(r"\*\*Merge main when asked\.\*\*(.*?)\*\*Leave security files alone", skill)
+
+        # then
+        self.assertIsNotNone(merge)
+        self.assertNotIn("as rule 5 says", merge.group(1))
+        self.assertIn("skipping its rebase", merge.group(1))
+
+    def test_points_at_restart_into_vibemode(self):
+        # given
+        skill = read_skill()
+
+        # when
+        found = [text for text in ["Restart into beta", "Restart into Vibemode"] if text in skill]
+
+        # then
+        self.assertEqual(found, ["Restart into Vibemode"])
+
 
 if __name__ == "__main__":
     unittest.main()

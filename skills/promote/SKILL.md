@@ -61,7 +61,8 @@ Run this for `/promote rebase`. Do each repo in turn, maple first. `<wt>` is the
 the detached build worktree `make beta` resets.
 
 1. **Check the worktree.** Run `git -C <repo> worktree list --porcelain` and confirm `<wt>` has
-   `branch refs/heads/beta`.
+   `branch refs/heads/beta`. Maple no longer creates `<wt>`, so when it is missing, create it with
+   `git -C <repo> worktree add <wt> beta`.
    Run `git -C <wt> fetch origin`, `git -C <wt> status --porcelain`, and `git -C <wt> log --oneline origin/beta..beta`.
    Also run `git -C <wt> log --oneline --branches='beta-*' --not origin/beta`, which lists commits Beta sessions made
    on their own branches and have not pushed. If any of these prints anything, tell Taylor what is there and stop: it
@@ -101,11 +102,12 @@ the detached build worktree `make beta` resets.
    rebase cannot match them.
 9. **Remove the Beta session worktrees.** Promoting is when Beta session worktrees go away: after the push, every
    session branch, `beta-<id>`, still holds the old beta and is done. Run `git -C <repo> worktree list --porcelain` and
-   take each entry whose branch is `refs/heads/beta-<id>`. For each one, run `git -C <path> status --porcelain` and
+   take each entry whose branch is `refs/heads/beta-<id>`. Keep this session's own worktrees, the ones it works in,
+   since removing them would pull the folder out from under this session. For each other one, run `git -C <path> status --porcelain` and
    `git -C <path> log --oneline <old beta>..HEAD`. If either prints anything, leave that worktree and tell Taylor what
    is there: it is work that never reached beta. Otherwise remove it with two separate commands, never joined by
    `&&` or `;`, which the sandbox blocks: `git -C <repo> worktree remove <path>`, then
    `git -C <repo> branch -D beta-<id>`. If the sandbox still refuses one, give Taylor the same command with `! ` in
    front and wait. Then tell Taylor which Beta sessions to close in Maple's Vibe page: those whose session id starts
-   with a removed `<id>`.
+   with a removed `<id>`, and to close this vibe last, once the report is done.
 10. **Report** how many commits were dropped and kept in each repo, and which session worktrees were removed or kept.

@@ -204,6 +204,27 @@ class TestPromoteSkill(unittest.TestCase):
         self.assertIn("git log --oneline <old beta>..HEAD", commands)
         self.assertLess(skill.index("Ask Taylor to push"), skill.index("Remove the Beta session worktrees"))
 
+    def test_keeps_its_own_session_worktrees(self):
+        # given
+        skill = " ".join(read_skill().split())
+
+        # when
+        step = skill[skill.index("Remove the Beta session worktrees"):]
+
+        # then
+        self.assertIn("Keep this session's own worktrees", step)
+        self.assertIn("close this vibe last", step)
+
+    def test_creates_the_beta_worktree_when_it_is_missing(self):
+        # given
+        skill = read_skill()
+
+        # when
+        commands = [without_git_dir(span) for span in command_spans(skill)]
+
+        # then
+        self.assertIn("git worktree add <wt> beta", commands)
+
 
 if __name__ == "__main__":
     unittest.main()

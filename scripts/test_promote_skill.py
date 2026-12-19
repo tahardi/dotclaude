@@ -84,6 +84,7 @@ class TestPromoteSkill(unittest.TestCase):
                 "git -C <wt> switch -C beta",
                 "python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py update <key> --description - < <file>",
                 "python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py list MPL --label from-beta --done",
+                "git -C <wt> log --oneline --fixed-strings --grep='[<key>]' origin/main",
             ]
             if want not in commands
         ]

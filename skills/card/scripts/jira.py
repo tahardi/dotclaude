@@ -199,8 +199,7 @@ def list_cards(project, label, done=False):
     if label:
         jql += f' AND labels = "{label}"'
     jql += " ORDER BY key"
-    query = urllib.parse.urlencode({"jql": jql, "fields": "summary,status,issuetype,parent", "maxResults": 100})
-    for issue in api("GET", f"/rest/api/3/search/jql?{query}")["issues"]:
+    for issue in search(jql, "summary,status,issuetype,parent"):
         f = issue["fields"]
         epic = (f.get("parent") or {}).get("key", "none")
         print(f"{issue['key']} {f['issuetype']['name']} ({f['status']['name']}) epic={epic} {f['summary']}")
@@ -552,9 +551,9 @@ def main():
         return
     if len(args) >= 2 and args[0] == "list" and re.fullmatch(r"[A-Z][A-Z0-9]+", args[1]):
         rest = args[2:]
-        done = rest[-1:] == ["--done"]
+        done = "--done" in rest
         if done:
-            rest = rest[:-1]
+            rest.remove("--done")
         if rest and (len(rest) != 2 or rest[0] != "--label"):
             sys.exit(USAGE)
         list_cards(args[1], rest[1] if rest else None, done=done)

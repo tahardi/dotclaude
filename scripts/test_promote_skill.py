@@ -89,6 +89,19 @@ class TestPromoteSkill(unittest.TestCase):
         # then
         self.assertEqual(missing, [])
 
+    def test_promote_skips_commits_of_merged_cards(self):
+        # given
+        promote = read_skill().split("## Rebase")[0]
+
+        # when
+        commands = command_spans(promote)
+
+        # then
+        self.assertIn(
+            "git -C <repo> log --format=%s $(git -C <repo> merge-base origin/main origin/beta)..origin/main",
+            commands,
+        )
+
     def test_follows_the_refine_template(self):
         # given
         skill = read_skill()

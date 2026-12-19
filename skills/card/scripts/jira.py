@@ -30,8 +30,9 @@ USAGE = """usage:
                                           create a "[TEST]" Task labeled test-card, assigned to the token's user,
                                           in the project's active sprint; the description is Markdown read from
                                           stdin (# headings, - and 1. lists); prints the new key last
-  python3 jira.py list PROJECT [--label X]
-                                          list open cards in PROJECT, optionally only those labeled X
+  python3 jira.py list PROJECT [--label X] [--done]
+                                          list open cards in PROJECT, optionally only those labeled X; --done
+                                          lists Done cards instead
   python3 jira.py update KEY [--description -] [--add-labels a,b] [--remove-labels c,d] [--points N] [--epic KEY]
                              [--fix-version V]
                                           update a card; --description - reads the Markdown description from stdin;
@@ -193,13 +194,12 @@ def open_siblings(key):
         print(f"{issue['key']} ({issue['fields']['status']['name']}) {issue['fields']['summary']}")
 
 
-def list_cards(project, label):
-    jql = f"project = {project} AND statusCategory != Done"
+def list_cards(project, label, done=False):
+    jql = f"project = {project} AND statusCategory {'=' if done else '!='} Done"
     if label:
         jql += f' AND labels = "{label}"'
     jql += " ORDER BY key"
-    query = urllib.parse.urlencode({"jql": jql, "fields": "summary,status,issuetype,parent", "maxResults": 100})
-    for issue in api("GET", f"/rest/api/3/search/jql?{query}")["issues"]:
+    for issue in search(jql, "summary,status,issuetype,parent"):
         f = issue["fields"]
         epic = (f.get("parent") or {}).get("key", "none")
         print(f"{issue['key']} {f['issuetype']['name']} ({f['status']['name']}) epic={epic} {f['summary']}")
@@ -549,10 +549,14 @@ def main():
     if len(args) == 3 and args[0] == "test-card" and re.fullmatch(r"[A-Z][A-Z0-9]+", args[1]):
         test_card(args[1], args[2])
         return
-    if len(args) in (2, 4) and args[0] == "list" and re.fullmatch(r"[A-Z][A-Z0-9]+", args[1]):
-        if len(args) == 4 and args[2] != "--label":
+    if len(args) >= 2 and args[0] == "list" and re.fullmatch(r"[A-Z][A-Z0-9]+", args[1]):
+        rest = args[2:]
+        done = "--done" in rest
+        if done:
+            rest.remove("--done")
+        if rest and (len(rest) != 2 or rest[0] != "--label"):
             sys.exit(USAGE)
-        list_cards(args[1], args[3] if len(args) == 4 else None)
+        list_cards(args[1], rest[1] if rest else None, done=done)
         return
     if len(args) < 2 or not re.fullmatch(r"[A-Z][A-Z0-9]+-\d+", args[1]):
         sys.exit(USAGE)

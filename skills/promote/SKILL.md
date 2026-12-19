@@ -28,10 +28,10 @@ Run this when there is no argument.
    `git -C <repo> log --reverse --no-merges --stat origin/main..origin/beta`. Read a commit's diff with
    `git -C <repo> show <sha>` when the stat is not enough to tell what it does.
 2. **Skip promoted commits.** Run `python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py list MPL --label from-beta`
-   for the open cards. Add the merged ones: the `[MPL-N]` keys in
-   `git -C <repo> log --format=%s $(git -C <repo> merge-base origin/main origin/beta)..origin/main`, since their
-   commits stay on beta until the next rebase. Run `jira.py get` on each card, and skip every commit whose full sha
-   appears in a card's `**Beta commits:**` section.
+   for the open cards. Add the merged ones:
+   `python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py list MPL --label from-beta --done`, since their commits stay
+   on beta until the next rebase. Run `jira.py get` on each card, and skip every commit whose full sha appears in a
+   card's `**Beta commits:**` section.
 3. **Group by feature.** Group the remaining commits by the feature they build. One group may span both repos. Give
    each group a number, a plain-English name, and its commits as `<repo> <short sha> <subject>`.
 4. **Ask Taylor.** In one message, list the groups and ask which to promote. Run
@@ -64,12 +64,15 @@ the detached build worktree `make beta` resets.
    `branch refs/heads/beta`.
    Run `git -C <wt> fetch origin`, `git -C <wt> status --porcelain`, and `git -C <wt> log --oneline origin/beta..beta`.
    If either prints anything, tell Taylor what is there and stop: it is uncommitted or unpushed Beta work.
-2. **Find merged promoted cards.** Read the `[MPL-N]` keys in
-   `git -C <wt> log --format=%s $(git -C <wt> merge-base origin/main origin/beta)..origin/main`. Run `jira.py get` on
-   each, and collect the `**Beta commits:**` lines for this repo.
+2. **Find merged promoted cards.** Run
+   `python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py list MPL --label from-beta --done`. Keep each card whose
+   `[<key>]` commit is on this repo's main: `git -C <wt> log --oneline --fixed-strings --grep='[<key>]' origin/main`
+   prints a line. A two-repo card can be Done before both PRs merge, and a closed card is Done without merging, so
+   only that commit shows the work reached this repo's main. Run `jira.py get` on each kept card, and collect the
+   `**Beta commits:**` lines for this repo.
 3. **Pick the commits to drop.** Run `python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py list MPL --label from-beta`
-   and `jira.py get` each open card. Drop a commit only when a merged card lists it and no other open card still does. A
-   two-repo card's commits drop per repo, as each repo's PR merges. Keep every other commit from
+   and `jira.py get` each open card. Drop a commit only when a card from step 2 lists it and no open card still does.
+   Keep every other commit from
    `git -C <wt> log --reverse --no-merges --format='%H %s' origin/main..origin/beta`, oldest first.
 4. **Record the old beta.** Save `git -C <wt> rev-parse origin/beta` as `<old beta>`, and show it to Taylor so beta can
    be restored.

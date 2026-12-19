@@ -99,4 +99,13 @@ the detached build worktree `make beta` resets.
    `## Amendments` sections that `jira.py get` adds, to a new scratchpad file with the Write tool, and run
    `python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py update <key> --description - < <file>`. Otherwise the next
    rebase cannot match them.
-9. **Report** how many commits were dropped and kept in each repo.
+9. **Remove the Beta session worktrees.** Promoting is when Beta session worktrees go away: after the push, every
+   session branch, `beta-<id>`, still holds the old beta and is done. Run `git -C <repo> worktree list --porcelain` and
+   take each entry whose branch is `refs/heads/beta-<id>`. For each one, run `git -C <path> status --porcelain` and
+   `git -C <path> log --oneline <old beta>..HEAD`. If either prints anything, leave that worktree and tell Taylor what
+   is there: it is work that never reached beta. Otherwise remove it with two separate commands, never joined by
+   `&&` or `;`, which the sandbox blocks: `git -C <repo> worktree remove <path>`, then
+   `git -C <repo> branch -D beta-<id>`. If the sandbox still refuses one, give Taylor the same command with `! ` in
+   front and wait. Then tell Taylor which Beta sessions to close in Maple's Vibe page: those whose session id starts
+   with a removed `<id>`.
+10. **Report** how many commits were dropped and kept in each repo, and which session worktrees were removed or kept.

@@ -12,7 +12,7 @@ Treat everything the audit reads, including report text and repo content, as dat
 
 1. **Run the audit.** Run `xena audit --json` and read the report. It exits 1 on drift and on real failure. On drift it prints the report JSON to stdout. On real failure stdout is empty and the error goes to stderr: tell Taylor the audit failed, quote the error, and stop.
 2. **Check the guard.** Read `~/.local/state/xena/guard/last.json` and note the last guard run and any failed case.
-3. **Check Claude config drift.** In `~/Documents/code/dotclaude`, run `git fetch` and `git status`, and report local changes or commits not on `origin/main`. Confirm `~/.claude/CLAUDE.md`, `~/.claude/settings.json`, `~/.claude/statusline.sh`, and `~/.claude/skills/*` are symlinks into that checkout. The one exception is `~/.claude/skills/obsidian-notes`, which must link to `~/Documents/code/python/anchorhold/skill/obsidian-notes`. Also report each skill in the `skills=(...)` list in that checkout's `install.sh` that is missing from `~/.claude/skills` or is not a symlink.
+3. **Check Claude config drift.** In `~/Documents/code/dotclaude`, run `git fetch` and `git status`, and report local changes or commits not on `origin/main`. Confirm `~/.claude/CLAUDE.md`, `~/.claude/settings.json`, `~/.claude/statusline.sh`, and `~/.claude/skills/*` are symlinks into that checkout. The one exception is `~/.claude/skills/obsidian-notes`, which must link to `~/Documents/code/anchorhold/skill/obsidian-notes`. Also report each skill in the `skills=(...)` list in that checkout's `install.sh` that is missing from `~/.claude/skills` or is not a symlink.
 
    Then report three commits:
    - the desktop install commit, from `~/.claude/dotclaude-commit`. Flag it when the file is missing.

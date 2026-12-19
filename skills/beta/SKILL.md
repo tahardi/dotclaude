@@ -10,7 +10,7 @@ disable-model-invocation: true
 Maple started this session from its Beta tab. Taylor asks for changes to Maple or dotclaude here, and each change lands
 straight on the `beta` branch, with no card and no PR. Taylor tries it with Restart into beta.
 
-**Arguments:** the maple worktree, the dotclaude worktree, then the session name, which starts with `Beta:`. Maple may
+**Arguments:** the maple worktree, the dotclaude worktree, then the session name, which starts with `Vibe:`. Maple may
 list worktrees it could not create under `Maple could not create these worktrees:`. When Maple's Merge main button
 starts the session, the arguments end with a line that starts with `Ask:`.
 

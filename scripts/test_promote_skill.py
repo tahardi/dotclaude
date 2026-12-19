@@ -29,6 +29,10 @@ def command_spans(skill):
     return [span for span in spans(skill) if re.match(r"(git|gh|python3|make) ", span)]
 
 
+def without_git_dir(span):
+    return re.sub(r"^git -C \S+ ", "git ", span)
+
+
 class TestPromoteSkill(unittest.TestCase):
     def test_frontmatter(self):
         # given
@@ -62,7 +66,28 @@ class TestPromoteSkill(unittest.TestCase):
 
         # then
         self.assertEqual(named, ["maple-beta-work", "dotclaude-beta"])
-        self.assertNotIn("wts/maple-beta ", skill)
+        self.assertIsNone(re.search(r"maple-beta(?!-work)", skill))
+
+    def test_rebuilds_beta_on_main_and_fixes_the_cards(self):
+        # given
+        commands = command_spans(read_skill())
+
+        # when
+        missing = [
+            want
+            for want in [
+                "git -C <wt> switch --detach origin/main",
+                "git -C <wt> cherry-pick <sha>",
+                "git -C <wt> cherry-pick --continue",
+                "git -C <wt> cherry-pick --skip",
+                "git -C <wt> switch -C beta",
+                "python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py update <key> --description - < <file>",
+            ]
+            if want not in commands
+        ]
+
+        # then
+        self.assertEqual(missing, [])
 
     def test_follows_the_refine_template(self):
         # given
@@ -105,7 +130,7 @@ class TestPromoteSkill(unittest.TestCase):
         self.assertTrue(commands)
         for span in commands:
             with self.subTest(span):
-                blocked = [(path, rule) for path, rule in rules if fnmatch.fnmatchcase(span, rule)]
+                blocked = [(path, rule) for path, rule in rules if fnmatch.fnmatchcase(without_git_dir(span), rule)]
                 self.assertEqual(blocked, [], f"denying {span}")
 
     def test_commands_pass_the_desktop_and_vm_push_hooks(self):
@@ -122,7 +147,7 @@ class TestPromoteSkill(unittest.TestCase):
         for hook in hooks:
             for span in commands:
                 with self.subTest(hook=hook, span=span):
-                    payload = json.dumps({"tool_input": {"command": span}})
+                    payload = json.dumps({"tool_input": {"command": without_git_dir(span)}})
                     result = subprocess.run(["sh", "-c", hook], input=payload, capture_output=True, text=True)
                     self.assertEqual(result.returncode, 0, result.stderr)
 

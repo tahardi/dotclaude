@@ -7,6 +7,7 @@ managed_dir=${MANAGED_DIR:-/etc/claude-code}
 go_cache_dir=${GO_CACHE_DIR:-$HOME/.cache/claude-go}
 cargo_home=${CARGO_CACHE_DIR:-$HOME/.cache/claude-cargo}
 vm_home=${VM_HOME:-/home/dev}
+instructions_dir=${INSTRUCTIONS_DIR:-$HOME/.local/share/dotclaude/instructions}
 backup_dir=$claude_dir/dotclaude-backup/$(date +%Y%m%d%H%M%S)
 skills=(audit beta card project promote refine repo-security-review retro)
 
@@ -38,19 +39,78 @@ record_commit() {
 	write_commit "$1" "$commit"
 }
 
-desktop() {
+usage() {
+	echo "usage: install.sh desktop|vm|vm-instructions [SRC]|desktop-instructions SRC COMMIT" >&2
+	exit 2
+}
+
+replace_link() {
+	local src=$1 dst=$2
+
+	if [[ -L "$dst" ]]; then
+		ln -sfn "$src" "$dst"
+	else
+		link "$src" "$dst"
+	fi
+}
+
+link_instructions() {
 	local skill
 
-	mkdir -p "$claude_dir/skills" "$go_cache_dir/tmp" "$cargo_home"
-	link "$repo/CLAUDE.md" "$claude_dir/CLAUDE.md"
-	link "$repo/settings/desktop.json" "$claude_dir/settings.json"
-	link "$repo/statusline.sh" "$claude_dir/statusline.sh"
-
+	replace_link "$1/CLAUDE.md" "$claude_dir/CLAUDE.md"
 	for skill in "${skills[@]}"; do
-		link "$repo/skills/$skill" "$claude_dir/skills/$skill"
+		if [[ -e "$1/skills/$skill" ]]; then
+			replace_link "$1/skills/$skill" "$claude_dir/skills/$skill"
+		elif [[ -L "$claude_dir/skills/$skill" ]]; then
+			rm "$claude_dir/skills/$skill"
+		fi
 	done
+}
 
-	record_commit "$claude_dir/dotclaude-commit" "$repo"
+desktop() {
+	local commit
+
+	mkdir -p "$claude_dir/skills" "$go_cache_dir/tmp" "$cargo_home"
+	link_instructions "$repo"
+	replace_link "$repo/settings/desktop.json" "$claude_dir/settings.json"
+	replace_link "$repo/statusline.sh" "$claude_dir/statusline.sh"
+
+	commit=$(git -C "$repo" rev-parse HEAD)
+	write_commit "$claude_dir/dotclaude-commit" "$commit"
+	write_commit "$claude_dir/instructions-commit" "$commit"
+}
+
+desktop_instructions() {
+	local src=$1 commit=$2 parent link old
+
+	[[ -n "$src" ]] || usage
+	if [[ ! "$commit" =~ ^[0-9a-f]{40}$ ]]; then
+		echo "installing instructions: invalid commit $commit" >&2
+		exit 2
+	fi
+
+	parent=$(dirname "$instructions_dir")
+	mkdir -p "$parent" "$claude_dir/skills"
+	extract=$(mktemp -d "$parent/.instructions.XXXXXX")
+	trap '[[ -z "$extract" ]] || rm -rf "$extract" "$extract.link"' EXIT
+	if ! git -C "$src" archive "$commit" CLAUDE.md skills 2>/dev/null | tar -x -C "$extract" 2>/dev/null; then
+		echo "installing instructions: reading commit $commit from $src" >&2
+		exit 1
+	fi
+
+	link=$(cd "$extract" && find . -type l -printf '%P\n' -quit)
+	if [[ -n "$link" ]]; then
+		echo "installing instructions: $link is a symlink" >&2
+		exit 1
+	fi
+
+	old=$(readlink "$instructions_dir" || true)
+	ln -s "$(basename "$extract")" "$extract.link"
+	mv -T "$extract.link" "$instructions_dir"
+	[[ -z "$old" ]] || rm -rf "${parent:?}/$old"
+	extract=
+	link_instructions "$instructions_dir"
+	write_commit "$claude_dir/instructions-commit" "$commit"
 }
 
 install_instructions() {
@@ -93,8 +153,6 @@ case "${1:-}" in
 	desktop) desktop ;;
 	vm) vm ;;
 	vm-instructions) install_instructions "$(realpath "${2:-$repo}")" ;;
-	*)
-		echo "usage: install.sh desktop|vm|vm-instructions [SRC]" >&2
-		exit 2
-		;;
+	desktop-instructions) desktop_instructions "${2:-}" "${3:-}" ;;
+	*) usage ;;
 esac

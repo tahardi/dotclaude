@@ -180,6 +180,30 @@ class TestPromoteSkill(unittest.TestCase):
                 self.assertTrue(span.startswith("! git -C "), span)
                 self.assertIn("--force-with-lease=beta:<old beta> origin beta", span)
 
+    def test_checks_session_branches_for_unpushed_work(self):
+        # given
+        skill = read_skill()
+
+        # when
+        commands = [without_git_dir(span) for span in command_spans(skill)]
+
+        # then
+        self.assertIn("git log --oneline --branches='beta-*' --not origin/beta", commands)
+        self.assertIn("close every open Beta session", " ".join(skill.split()))
+
+    def test_removes_session_worktrees_after_the_rebase(self):
+        # given
+        skill = read_skill()
+
+        # when
+        commands = [without_git_dir(span) for span in command_spans(skill)]
+
+        # then
+        self.assertIn("git worktree remove <path>", commands)
+        self.assertIn("git branch -D beta-<id>", commands)
+        self.assertIn("git log --oneline <old beta>..HEAD", commands)
+        self.assertLess(skill.index("Ask Taylor to push"), skill.index("Remove the Beta session worktrees"))
+
 
 if __name__ == "__main__":
     unittest.main()

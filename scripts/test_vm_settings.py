@@ -622,7 +622,8 @@ class TestVmSettings(unittest.TestCase):
         repos = desktop_repos(settings)
 
         # then
-        self.assertEqual(len(repos), 18)
+        self.assertEqual(len(repos), 19)
+        self.assertIn("~/Documents/code/anchorhold", repos)
         for repo in repos:
             git_dir = f"{repo}/.git"
             self.assertNotIn(git_dir, allow_write, f"letting sandboxed commands write {git_dir}")

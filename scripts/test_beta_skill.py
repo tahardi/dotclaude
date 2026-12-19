@@ -144,6 +144,51 @@ class TestBetaSkill(unittest.TestCase):
         # then
         self.assertEqual(found, expected)
 
+    def test_works_on_its_own_session_branch_and_rebases_onto_beta(self):
+        # given
+        skill = read_skill()
+
+        # when
+        commands = [re.sub(r"^git -C \S+ ", "git ", span) for span in command_spans(skill)]
+
+        # then
+        self.assertIn("git pull --rebase origin beta", commands)
+        self.assertIn("git rev-list --count HEAD..origin/main", commands)
+        self.assertNotIn("git pull --ff-only origin beta", commands)
+        self.assertIn("`beta-<id>`", skill)
+
+    def test_session_names_start_with_vibe(self):
+        # given
+        skill = " ".join(read_skill().split())
+
+        # when
+        found = "the session name, which starts with `Vibe:`" in skill
+
+        # then
+        self.assertTrue(found)
+
+    def test_merge_main_pushes_without_rebasing(self):
+        # given
+        skill = " ".join(read_skill().split())
+
+        # when
+        merge = re.search(r"\*\*Merge main when asked\.\*\*(.*?)\*\*Leave security files alone", skill)
+
+        # then
+        self.assertIsNotNone(merge)
+        self.assertNotIn("as rule 5 says", merge.group(1))
+        self.assertIn("skipping its rebase", merge.group(1))
+
+    def test_points_at_restart_into_vibemode(self):
+        # given
+        skill = read_skill()
+
+        # when
+        found = [text for text in ["Restart into beta", "Restart into Vibemode"] if text in skill]
+
+        # then
+        self.assertEqual(found, ["Restart into Vibemode"])
+
 
 if __name__ == "__main__":
     unittest.main()

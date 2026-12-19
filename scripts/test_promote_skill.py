@@ -180,6 +180,17 @@ class TestPromoteSkill(unittest.TestCase):
                 self.assertTrue(span.startswith("! git -C "), span)
                 self.assertIn("--force-with-lease=beta:<old beta> origin beta", span)
 
+    def test_checks_session_branches_for_unpushed_work(self):
+        # given
+        skill = read_skill()
+
+        # when
+        commands = [without_git_dir(span) for span in command_spans(skill)]
+
+        # then
+        self.assertIn("git log --oneline --branches='beta-*' --not origin/beta", commands)
+        self.assertIn("close every open Beta session", " ".join(skill.split()))
+
     def test_removes_session_worktrees_after_the_rebase(self):
         # given
         skill = read_skill()
@@ -192,6 +203,28 @@ class TestPromoteSkill(unittest.TestCase):
         self.assertIn("git branch -D beta-<id>", commands)
         self.assertIn("git log --oneline <old beta>..HEAD", commands)
         self.assertLess(skill.index("Ask Taylor to push"), skill.index("Remove the Beta session worktrees"))
+
+    def test_keeps_its_own_session_worktrees(self):
+        # given
+        skill = " ".join(read_skill().split())
+
+        # when
+        step = skill[skill.index("Remove the Beta session worktrees"):]
+
+        # then
+        self.assertIn("Keep this session's own worktrees", step)
+        self.assertIn("close this vibe last", step)
+        self.assertIn("closing this one last, after the final report", skill[: skill.index("Confirm and fix the cards")])
+
+    def test_creates_the_beta_worktree_when_it_is_missing(self):
+        # given
+        skill = read_skill()
+
+        # when
+        commands = [without_git_dir(span) for span in command_spans(skill)]
+
+        # then
+        self.assertIn("git worktree add <wt> beta", commands)
 
 
 if __name__ == "__main__":

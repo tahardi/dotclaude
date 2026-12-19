@@ -72,12 +72,15 @@ plugins:
         file: $SETTINGS
         key: env.DO_NOT_TRACK
         want: "1"
+  - name: anchorhold@anchorhold
+    scope: desktop
+    source: github:tahardi/anchorhold
+    version: 6ccdeb8f7d10
+    commit: 6ccdeb8f7d105dd792bc90e1c763a80217a44009
+    hosts: []
+    disabled_features: []
 mcp_servers:
   - name: vault
     scope: vm
     command: [/usr/bin/socat, STDIO, "UNIX-CONNECT:/home/dev/.xena/vault.sock"]
-    hosts: []
-  - name: anchorhold
-    scope: desktop
-    command: [$HOME/.local/bin/anchorhold-mcp]
     hosts: []

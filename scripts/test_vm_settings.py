@@ -27,7 +27,7 @@ def read_json(path):
 
 def read_plugins():
     with open(PLUGINS) as f:
-        return yaml.safe_load(f)["plugins"]
+        return [p for p in yaml.safe_load(f)["plugins"] if p.get("scope", "vm") == "vm"]
 
 
 def hook_command(event):

@@ -41,6 +41,8 @@ def require(entry: dict, keys: list[str], label: str) -> None:
 
 def validate_plugin(plugin: dict) -> None:
     require(plugin, ["name", "source", "version"], "plugin")
+    if plugin.get("scope", "desktop") not in ("desktop", "vm"):
+        raise ValueError(f"plugin {plugin['name']}: unknown scope {plugin['scope']}")
 
     for feature in plugin.get("disabled_features", []):
         label = f"feature {plugin['name']}/{feature.get('name', '?')}"
@@ -204,7 +206,7 @@ def check(
     scope: str,
 ) -> list[dict]:
     items = []
-    listed = {plugin["name"]: plugin for plugin in allowlist.get("plugins", [])}
+    listed = {p["name"]: p for p in allowlist.get("plugins", []) if p.get("scope", scope) == scope}
 
     for name, entries in installed.items():
         if name not in listed:

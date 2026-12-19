@@ -11,7 +11,8 @@ Maple started this session from its Beta tab. Taylor asks for changes to Maple o
 straight on the `beta` branch, with no card and no PR. Taylor tries it with Restart into beta.
 
 **Arguments:** the maple worktree, the dotclaude worktree, then the session name, which starts with `Beta:`. Maple may
-list worktrees it could not create under `Maple could not create these worktrees:`.
+list worktrees it could not create under `Maple could not create these worktrees:`. When Maple's Merge main button
+starts the session, the arguments end with a line that starts with `Ask:`.
 
 ## Rules
 
@@ -22,8 +23,8 @@ list worktrees it could not create under `Maple could not create these worktrees
 2. **Enter the worktrees.** Enter the maple worktree with the EnterWorktree tool and its `path`. Never call
    EnterWorktree on the dotclaude worktree: it belongs to another repo, so the tool refuses it. Work there with
    `git -C <dotclaude worktree>` and `make -C <dotclaude worktree>`. Run `git pull --ff-only origin beta` in both.
-3. **Wait for Taylor's ask.** No card, no PR, no Jira, and no new worktree. Never commit to or push `main`, never
-   force-push, and follow CLAUDE.md.
+3. **Wait for Taylor's ask.** An `Ask:` line in the arguments is Taylor's ask: start on it after rule 2. No card, no
+   PR, no Jira, and no new worktree. Never commit to or push `main`, never force-push, and follow CLAUDE.md.
 4. **Run the quick check before every commit,** and fix any failure first:
    - maple: `make typecheck` and `npx vitest run --project node --project web <changed tests and the tests next to
      changed files>`. Never run tests under `test/live/`, `make pre-pr`, `make try`, `make run`, or `make test-e2e`.

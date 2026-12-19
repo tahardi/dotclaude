@@ -63,7 +63,9 @@ the detached build worktree `make beta` resets.
 1. **Check the worktree.** Run `git -C <repo> worktree list --porcelain` and confirm `<wt>` has
    `branch refs/heads/beta`.
    Run `git -C <wt> fetch origin`, `git -C <wt> status --porcelain`, and `git -C <wt> log --oneline origin/beta..beta`.
-   If either prints anything, tell Taylor what is there and stop: it is uncommitted or unpushed Beta work.
+   Also run `git -C <wt> log --oneline --branches='beta-*' --not origin/beta`, which lists commits Beta sessions made
+   on their own branches and have not pushed. If any of these prints anything, tell Taylor what is there and stop: it
+   is uncommitted or unpushed Beta work.
 2. **Find merged promoted cards.** Run
    `python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py list MPL --label from-beta --done`. Keep each card whose
    `[<key>]` commit is on this repo's main: `git -C <wt> log --oneline --fixed-strings --grep='[<key>]' origin/main`
@@ -88,6 +90,8 @@ the detached build worktree `make beta` resets.
 7. **Ask Taylor to push.** Never run a force push yourself: rewriting the shared beta branch is Taylor's call. Give
    Taylor this command, with `<wt>` and `<old beta>` filled in, and wait:
    `! git -C <wt> push --force-with-lease=beta:<old beta> origin beta`.
+   Then tell Taylor to close every open Beta session and start new ones: each session branch, `beta-<id>`, still holds
+   the old beta, and rebasing it would bring the dropped commits back.
    If the lease is rejected because beta moved, start this repo's rebase over from step 1.
 8. **Confirm and fix the cards.** Run `git -C <wt> fetch origin` and `git -C <wt> rev-parse beta origin/beta`; both
    must print the same sha. Then, on each open `from-beta` card that lists a kept commit of this repo, replace the old

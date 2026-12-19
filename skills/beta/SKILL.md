@@ -16,13 +16,14 @@ starts the session, the arguments end with a line that starts with `Ask:`.
 
 ## Rules
 
-1. **Check the worktrees.** If Maple listed worktree failures, tell Taylor what failed and stop. Then run
-   `git -C <worktree> status --short` for both worktrees. Every Beta session shares them, and switching sessions stops
-   Claude mid-change, so when either has changes, tell Taylor what is there and wait. Never commit another session's
-   work.
+1. **Check the worktrees.** If Maple listed worktree failures, tell Taylor what failed and stop. Each Beta session has
+   its own pair of worktrees on its own branch, `beta-<id>`, made from `origin/beta`, so other sessions never touch
+   them. Run `git -C <worktree> status --short` for both. Changes there are this session's own, left when it stopped
+   mid-change: tell Taylor what is there and ask whether to carry on with them.
 2. **Enter the worktrees.** Enter the maple worktree with the EnterWorktree tool and its `path`. Never call
    EnterWorktree on the dotclaude worktree: it belongs to another repo, so the tool refuses it. Work there with
-   `git -C <dotclaude worktree>` and `make -C <dotclaude worktree>`. Run `git pull --ff-only origin beta` in both.
+   `git -C <dotclaude worktree>` and `make -C <dotclaude worktree>`. Run `git pull --rebase origin beta` in both, so
+   the session branch starts from the latest beta.
 3. **Wait for Taylor's ask.** An `Ask:` line in the arguments is Taylor's ask: start on it after rule 2. No card, no
    PR, no Jira, and no new worktree. Never commit to or push `main`, never force-push, and follow CLAUDE.md.
 4. **Run the quick check before every commit,** and fix any failure first:
@@ -39,15 +40,16 @@ starts the session, the arguments end with a line that starts with `Ask:`.
 5. **Commit and push.** Make one commit per change, with a plain summary, a `Beta-Session: <session name>` trailer, and
    the Co-Authored-By line from this session's attribution instructions. The name and summary come from Taylor's
    words, so write the message to a new scratchpad file with the Write tool and commit with `git commit -F <file>`,
-   never with the text on the command line. Push with `git push origin HEAD:beta`. If the push is rejected:
-   1. Run `git pull --rebase origin beta`.
-   2. Resolve any conflicts in this session.
-   3. Run the quick check again.
-   4. Push again.
+   never with the text on the command line. Commits land on the session branch; pushing is what merges them into
+   `beta`. Other sessions push to `beta` in parallel, so before each push:
+   1. Run `git pull --rebase origin beta` to put the new commits on top of the latest beta.
+   2. Resolve any conflicts in this session, as with any branch.
+   3. When the rebase brought in other commits, run the quick check again.
+   4. Push with `git push origin HEAD:beta`. If the push is rejected, start again at step 1.
 6. **Merge main when asked.** When Taylor asks to merge main, do each repo in turn, maple first, where `<wt>` is that
    repo's worktree:
-   1. Run `git -C <wt> fetch origin` and `git -C <wt> pull --ff-only origin beta`.
-   2. Skip the repo when `git -C <wt> rev-list --count beta..origin/main` prints `0`.
+   1. Run `git -C <wt> fetch origin` and `git -C <wt> pull --rebase origin beta`.
+   2. Skip the repo when `git -C <wt> rev-list --count HEAD..origin/main` prints `0`.
    3. Write the message, `Merge main into beta` plus the trailers from rule 5, to a new scratchpad file with the Write
       tool, then run `git -C <wt> merge --no-ff -F <file> origin/main`.
    4. On a conflict, keep main's version of code that came from a promoted card, resolve the rest in this session, then

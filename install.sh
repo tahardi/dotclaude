@@ -39,6 +39,11 @@ record_commit() {
 	write_commit "$1" "$commit"
 }
 
+usage() {
+	echo "usage: install.sh desktop|vm|vm-instructions [SRC]|desktop-instructions SRC COMMIT" >&2
+	exit 2
+}
+
 replace_link() {
 	local src=$1 dst=$2
 
@@ -54,7 +59,11 @@ link_instructions() {
 
 	replace_link "$1/CLAUDE.md" "$claude_dir/CLAUDE.md"
 	for skill in "${skills[@]}"; do
-		replace_link "$1/skills/$skill" "$claude_dir/skills/$skill"
+		if [[ -e "$1/skills/$skill" ]]; then
+			replace_link "$1/skills/$skill" "$claude_dir/skills/$skill"
+		elif [[ -L "$claude_dir/skills/$skill" ]]; then
+			rm "$claude_dir/skills/$skill"
+		fi
 	done
 }
 
@@ -74,6 +83,7 @@ desktop() {
 desktop_instructions() {
 	local src=$1 commit=$2 parent link old
 
+	[[ -n "$src" ]] || usage
 	if [[ ! "$commit" =~ ^[0-9a-f]{40}$ ]]; then
 		echo "installing instructions: invalid commit $commit" >&2
 		exit 2
@@ -83,7 +93,10 @@ desktop_instructions() {
 	mkdir -p "$parent" "$claude_dir/skills"
 	extract=$(mktemp -d "$parent/.instructions.XXXXXX")
 	trap '[[ -z "$extract" ]] || rm -rf "$extract" "$extract.link"' EXIT
-	git -C "$src" archive "$commit" CLAUDE.md skills | tar -x -C "$extract"
+	if ! git -C "$src" archive "$commit" CLAUDE.md skills 2>/dev/null | tar -x -C "$extract" 2>/dev/null; then
+		echo "installing instructions: reading commit $commit from $src" >&2
+		exit 1
+	fi
 
 	link=$(cd "$extract" && find . -type l -printf '%P\n' -quit)
 	if [[ -n "$link" ]]; then
@@ -141,8 +154,5 @@ case "${1:-}" in
 	vm) vm ;;
 	vm-instructions) install_instructions "$(realpath "${2:-$repo}")" ;;
 	desktop-instructions) desktop_instructions "${2:-}" "${3:-}" ;;
-	*)
-		echo "usage: install.sh desktop|vm|vm-instructions [SRC]|desktop-instructions SRC COMMIT" >&2
-		exit 2
-		;;
+	*) usage ;;
 esac

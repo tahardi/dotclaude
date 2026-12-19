@@ -429,6 +429,77 @@ test_desktop_restores_main_without_backups() {
 	echo "PASS ${FUNCNAME[0]}"
 }
 
+test_desktop_instructions_swaps_to_the_next_commit() {
+	setup
+	local share=$tmp_root/dnext/share src=$tmp_root/dnext/src first second
+	desktop_install
+	source_copy "$src"
+	echo first >>"$src/CLAUDE.md"
+	commit_all "$src"
+	first=$(git -C "$src" rev-parse HEAD)
+	echo second >>"$src/CLAUDE.md"
+	commit_all "$src"
+	second=$(git -C "$src" rev-parse HEAD)
+
+	desktop_instructions "$share/instructions" "$src" "$first" >/dev/null ||
+		{ fail "${FUNCNAME[0]}" "first desktop-instructions exited non-zero"; return; }
+	desktop_instructions "$share/instructions" "$src" "$second" >/dev/null ||
+		{ fail "${FUNCNAME[0]}" "second desktop-instructions exited non-zero"; return; }
+
+	[[ "$(cat "$claude_dir/CLAUDE.md")" == "$(git -C "$src" show "$second:CLAUDE.md")" ]] ||
+		{ fail "${FUNCNAME[0]}" "CLAUDE.md does not show the second commit"; return; }
+	[[ "$(cat "$claude_dir/instructions-commit")" == "$second" ]] ||
+		{ fail "${FUNCNAME[0]}" "instructions-commit does not hold the second commit"; return; }
+	[[ "$(find "$share" -mindepth 1 -maxdepth 1 | wc -l)" -eq 2 ]] ||
+		{ fail "${FUNCNAME[0]}" "share holds more than the copy and its link"; return; }
+
+	echo "PASS ${FUNCNAME[0]}"
+}
+
+test_desktop_instructions_drops_skills_the_commit_lacks() {
+	setup
+	local share=$tmp_root/ddrop/share src=$tmp_root/ddrop/src
+	desktop_install
+	source_copy "$src"
+	git -C "$src" rm -q -r skills/retro
+	commit_all "$src"
+
+	desktop_instructions "$share/instructions" "$src" "$(git -C "$src" rev-parse HEAD)" >/dev/null ||
+		{ fail "${FUNCNAME[0]}" "desktop-instructions exited non-zero"; return; }
+
+	[[ ! -e "$claude_dir/skills/retro" && ! -L "$claude_dir/skills/retro" ]] ||
+		{ fail "${FUNCNAME[0]}" "retro skill is still linked"; return; }
+	[[ "$(readlink "$claude_dir/skills/card")" == "$share/instructions/skills/card" ]] ||
+		{ fail "${FUNCNAME[0]}" "card skill does not link into the instructions copy"; return; }
+
+	echo "PASS ${FUNCNAME[0]}"
+}
+
+test_desktop_instructions_refuses_unreadable_commit() {
+	setup
+	local share=$tmp_root/dmiss/share nogit=$tmp_root/dmiss/nogit before code err src commit pair
+	local missing=0000000000000000000000000000000000000000 head
+	desktop_install
+	before=$(links_snapshot)
+	mkdir -p "$nogit"
+	head=$(git -C "$repo" rev-parse HEAD)
+
+	for pair in "$repo:$missing" "$nogit:$head"; do
+		src=${pair%%:*}
+		commit=${pair#*:}
+		code=0
+		err=$(GIT_CEILING_DIRECTORIES=$tmp_root/dmiss desktop_instructions "$share/instructions" "$src" "$commit" \
+			2>&1 >/dev/null) || code=$?
+		[[ $code -eq 1 ]] || { fail "${FUNCNAME[0]}" "$src $commit exited $code, want 1"; return; }
+		[[ "$err" == "installing instructions: reading commit $commit from $src" ]] ||
+			{ fail "${FUNCNAME[0]}" "$src $commit printed '$err'"; return; }
+		[[ "$(links_snapshot)" == "$before" ]] || { fail "${FUNCNAME[0]}" "$src $commit changed links"; return; }
+		[[ -z "$(ls -A "$share" 2>/dev/null)" ]] || { fail "${FUNCNAME[0]}" "$src $commit left files"; return; }
+	done
+
+	echo "PASS ${FUNCNAME[0]}"
+}
+
 test_desktop_instructions_refuses_symlinks() {
 	setup
 	local share=$tmp_root/dlinks/share src=$tmp_root/dlinks/src before code err
@@ -466,6 +537,14 @@ test_desktop_instructions_refuses_bad_commit() {
 		[[ ! -e "$share" ]] || { fail "${FUNCNAME[0]}" "commit '$commit' created $share"; return; }
 	done
 
+	code=0
+	err=$(desktop_instructions "$share/instructions" "" "$(git -C "$repo" rev-parse HEAD)" 2>&1 >/dev/null) || code=$?
+	[[ $code -eq 2 ]] || { fail "${FUNCNAME[0]}" "empty source exited $code, want 2"; return; }
+	[[ "$err" == "usage: install.sh desktop|vm|vm-instructions [SRC]|desktop-instructions SRC COMMIT" ]] ||
+		{ fail "${FUNCNAME[0]}" "empty source printed '$err'"; return; }
+	[[ "$(links_snapshot)" == "$before" && ! -e "$share" ]] ||
+		{ fail "${FUNCNAME[0]}" "empty source changed files"; return; }
+
 	echo "PASS ${FUNCNAME[0]}"
 }
 
@@ -499,6 +578,9 @@ test_vm_instructions_from_non_git_copy_changes_nothing
 test_vm_records_both_commits
 test_desktop_instructions_links_the_commit
 test_desktop_restores_main_without_backups
+test_desktop_instructions_swaps_to_the_next_commit
+test_desktop_instructions_drops_skills_the_commit_lacks
+test_desktop_instructions_refuses_unreadable_commit
 test_desktop_instructions_refuses_symlinks
 test_desktop_instructions_refuses_bad_commit
 test_unknown_target

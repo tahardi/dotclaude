@@ -133,19 +133,16 @@ class TestBetaSkill(unittest.TestCase):
     def test_starts_on_an_ask_from_maple(self):
         # given
         skill = " ".join(read_skill().split())
-
-        # when
-        found = [
-            text
-            for text in [
-                "a line that starts with `Ask:`",
-                "An `Ask:` line in the arguments is Taylor's ask: start on it after rule 2.",
-            ]
-            if text in skill
+        expected = [
+            "a line that starts with `Ask:`",
+            "An `Ask:` line in the arguments is Taylor's ask: start on it after rule 2.",
         ]
 
+        # when
+        found = [text for text in expected if text in skill]
+
         # then
-        self.assertEqual(len(found), 2)
+        self.assertEqual(found, expected)
 
 
 if __name__ == "__main__":

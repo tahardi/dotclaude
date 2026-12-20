@@ -36,7 +36,7 @@ Run this when there is no argument.
    each group a number, a plain-English name, and its commits as `<repo> <short sha> <subject>`.
 4. **Ask Taylor.** In one message, list the groups and ask which to promote. Run
    `python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py versions MPL` and ask for the release and the epic, each with a
-   recommendation. Then wait.
+   recommendation. Each release is a Roadmap milestone, or `Detour` for work that serves none. Then wait.
 5. **Write each card.** For each picked group, write a description that follows the Template and Rules in
    `${CLAUDE_SKILL_DIR}/../refine/SKILL.md`:
    - The Workflow makes a worktree from `origin/main`. When the group spans both repos, give each repo its own worktree

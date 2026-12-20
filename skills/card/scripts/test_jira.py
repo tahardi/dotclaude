@@ -24,15 +24,15 @@ class TestPickVersion(unittest.TestCase):
     def test_pick_version(self):
         # given
         found = [
-            {"id": "10000", "name": "1.0 Daily Driver"},
-            {"id": "10001", "name": "1.1 Trusted"},
-            {"id": "10002", "name": "2.0 Depth"},
-            {"id": "10003", "name": "3.0 Icebox"},
+            {"id": "10000", "name": "A0 Land the vibe work"},
+            {"id": "10001", "name": "A1 VM-first"},
+            {"id": "10002", "name": "B0 Find the feel"},
+            {"id": "10003", "name": "Detour"},
         ]
         cases = [
-            ("exact name", "1.1 Trusted", "10001"),
-            ("unique prefix", "2.0", "10002"),
-            ("whole name is a prefix of nothing else", "3.0 Icebox", "10003"),
+            ("exact name", "A1 VM-first", "10001"),
+            ("unique prefix", "B0", "10002"),
+            ("whole name is a prefix of nothing else", "Detour", "10003"),
         ]
 
         for name, given, want in cases:
@@ -46,13 +46,13 @@ class TestPickVersion(unittest.TestCase):
     def test_pick_version_errors(self):
         # given
         found = [
-            {"id": "10000", "name": "1.0 Daily Driver"},
-            {"id": "10001", "name": "1.1 Trusted"},
+            {"id": "10000", "name": "A0 Land the vibe work"},
+            {"id": "10001", "name": "A1 VM-first"},
         ]
         cases = [
-            ("no match", found, "9.9", "matched 0", "1.0 Daily Driver, 1.1 Trusted"),
-            ("several matches", found, "1.", "matched 2", "1.0 Daily Driver, 1.1 Trusted"),
-            ("no releases at all", [], "1.0", "matched 0", "none"),
+            ("no match", found, "C9", "matched 0", "A0 Land the vibe work, A1 VM-first"),
+            ("several matches", found, "A", "matched 2", "A0 Land the vibe work, A1 VM-first"),
+            ("no releases at all", [], "A0", "matched 0", "none"),
         ]
 
         for name, releases, given, count, listed in cases:

@@ -643,8 +643,15 @@ class TestVmSettings(unittest.TestCase):
             "static.crates.io",
             "static.rust-lang.org",
             "huggingface.co",
+            "results-receiver.actions.githubusercontent.com",
+            "productionresultssa0.blob.core.windows.net",
+            "productionresultssa63.blob.core.windows.net",
         ]:
             self.assertIn(host, network["allowedDomains"], f"missing host {host}")
+        self.assertFalse(
+            any(fnmatch.fnmatch("attacker.blob.core.windows.net", domain) for domain in network["allowedDomains"]),
+            "allowing every Azure storage account",
+        )
         self.assertFalse(
             any(fnmatch.fnmatch("storage.googleapis.com", domain) for domain in network["allowedDomains"]),
             "allowing every Google Cloud Storage bucket",

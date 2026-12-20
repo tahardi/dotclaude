@@ -25,9 +25,9 @@ def read_json(path):
         return json.load(f)
 
 
-def read_plugins():
+def read_plugins(scope="vm"):
     with open(PLUGINS) as f:
-        return [p for p in yaml.safe_load(f)["plugins"] if p.get("scope", "vm") == "vm"]
+        return [p for p in yaml.safe_load(f)["plugins"] if p.get("scope", scope) == scope]
 
 
 def hook_command(event):
@@ -625,12 +625,14 @@ class TestVmSettings(unittest.TestCase):
     def test_desktop(self):
         # given
         settings = read_json(DESKTOP)
-        features = [(p["name"], f) for p in read_plugins() for f in p["disabled_features"] if f["file"] == "$SETTINGS"]
+        features = [
+            (p["name"], f) for p in read_plugins("desktop") for f in p["disabled_features"] if f["file"] == "$SETTINGS"
+        ]
 
         # when
         skills = {
             rule
-            for p in read_plugins()
+            for p in read_plugins("desktop")
             for f in p["disabled_features"]
             for rule in f.get("contains", [])
             if re.match(r"^Skill\(.+\)$", rule)
@@ -702,8 +704,8 @@ class TestVmSettings(unittest.TestCase):
             self.assertTrue(off, f"{plugin}/{feature}: {got}")
         self.assertEqual(settings["env"]["DO_NOT_TRACK"], "1")
         self.assertLessEqual(
-            {m["source"]["repo"] for m in settings["extraKnownMarketplaces"].values()} - {"tahardi/anchorhold"},
-            {p["source"].removeprefix("github:") for p in read_plugins()},
+            {m["source"]["repo"] for m in settings["extraKnownMarketplaces"].values()},
+            {p["source"].removeprefix("github:") for p in read_plugins("desktop")},
         )
         self.assertIs(settings["enabledPlugins"].get("anchorhold@anchorhold"), True)
         self.assertEqual(

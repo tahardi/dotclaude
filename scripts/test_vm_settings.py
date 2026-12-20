@@ -27,7 +27,7 @@ def read_json(path):
 
 def read_plugins():
     with open(PLUGINS) as f:
-        return yaml.safe_load(f)["plugins"]
+        return [p for p in yaml.safe_load(f)["plugins"] if p.get("scope", "vm") == "vm"]
 
 
 def hook_command(event):
@@ -581,6 +581,22 @@ class TestVmSettings(unittest.TestCase):
         self.assertTrue(features)
         for plugin, feature, (off, got) in results:
             self.assertTrue(off, f"{plugin}/{feature}: {got}")
+
+    def test_anchorhold_is_a_desktop_only_plugin(self):
+        # given
+        with open(PLUGINS) as f:
+            data = yaml.safe_load(f)
+
+        # when
+        plugins = {p["name"]: p for p in data["plugins"]}
+        servers = {s["name"] for s in data["mcp_servers"]}
+        vm_plugins = {p["name"] for p in read_plugins()}
+
+        # then
+        self.assertEqual(plugins["anchorhold@anchorhold"]["scope"], "desktop")
+        self.assertEqual(plugins["anchorhold@anchorhold"]["source"], "github:tahardi/anchorhold")
+        self.assertNotIn("anchorhold", servers)
+        self.assertNotIn("anchorhold@anchorhold", vm_plugins)
 
     def test_auto_compact_window_is_500k(self):
         # given

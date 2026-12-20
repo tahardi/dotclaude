@@ -1,24 +1,26 @@
 ---
 name: refine
-description: Use when the user runs /refine with a Jira project key (e.g. /refine MPL) to rewrite every open needs-refinement card so /card can implement it
-argument-hint: <PROJECT KEY>
+description: Use when the user runs /refine with a Jira project key (e.g. /refine MPL), optionally followed by card keys and a direction after --, to rewrite open cards so /card can implement them
+argument-hint: <PROJECT KEY> [CARD KEY ...] [-- DIRECTION]
 disable-model-invocation: true
 ---
 
 # Refine Jira Cards
 
-Rewrite every open card in the project labeled `needs-refinement` so the /card skill can implement it without asking anything. Change no code, create no worktrees, and commit nothing. Jira is the only thing you change.
+Rewrite open cards so the /card skill can implement them without asking anything: the cards named in the arguments, or else every open card in the project labeled `needs-refinement`. Change no code, create no worktrees, and commit nothing. Jira is the only thing you change.
 
-**Arguments:** `$ARGUMENTS`. The first word is the project key (`[A-Z][A-Z0-9]+`).
+**Arguments:** `$ARGUMENTS`. The first word is the project key (`[A-Z][A-Z0-9]+`). Any card keys after it, up to a
+`--`, name the exact cards to refine. Text after `--` is Taylor's direction: where the project is heading now. When
+there is a direction, each card must serve it; it outranks the card's original text and older plans.
 
 **Jira helper:** `python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py` with `get KEY`, `list PROJECT [--label X] [--done]`, `versions PROJECT`, `update KEY [--description -] [--add-labels a,b] [--remove-labels c,d] [--points N] [--epic KEY] [--fix-version V]` (`--description -` reads the description from stdin), `link BLOCKER BLOCKED`, and `create PROJECT SUMMARY [--epic KEY] [--labels a,b] [--points N] [--fix-version V] [--blocked-by K1,K2] [--blocks K3]` (description on stdin). `--fix-version` takes a release name or a unique prefix of one, such as `1.0`. Never print or echo `~/.config/jira/env`.
 
 ## Process
 
-1. **Find the cards.** Run `jira.py list PROJECT --label needs-refinement`. If it prints nothing, say so and stop. Run `jira.py list PROJECT` to get every open card and the epics (type `Epic`).
+1. **Find the cards.** With card keys, refine exactly those, whatever their labels. Without them, run `jira.py list PROJECT --label needs-refinement`; if it prints nothing, say so and stop. Run `jira.py list PROJECT` to get every open card and the epics (type `Epic`).
 2. **Read.** Run `jira.py get` on each card to refine and on each card it mentions. Read the repo's CLAUDE.md, the user CLAUDE.md already in your context, `${CLAUDE_SKILL_DIR}/../card/SKILL.md`, and the code each card touches.
-3. **Ask once, up front.** List every product question the code cannot answer: behavior, placement, wording, scope, and which of two designs to use. Ask them all with AskUserQuestion before writing any card. Use as few calls as you can (up to 4 questions each), and put your recommended option first, marked "(Recommended)". Also ask which release each card belongs to, unless it already has one: run `jira.py versions PROJECT` for the choices, say which one you would pick and why, and ask one question for the whole batch when they all belong to the same release. Skip this step if there are no questions.
-4. **Research.** Start one `general-purpose` subagent per card, in parallel. Each reads only and changes nothing. Give it the card text, Taylor's answers, the open card list, the Template and Rules below, and tell it to return: a draft description, an epic, points, the Files list, blockers, and any question it could not settle. Check every path, function, and test name in the drafts against the code yourself.
+3. **Ask once, up front.** List every product question the code cannot answer, including where a card's text conflicts with the direction: behavior, placement, wording, scope, and which of two designs to use. Ask them all with AskUserQuestion before writing any card. Use as few calls as you can (up to 4 questions each), and put your recommended option first, marked "(Recommended)". Also ask which release each card belongs to, unless it already has one: run `jira.py versions PROJECT` for the choices, say which one you would pick and why, and ask one question for the whole batch when they all belong to the same release. Skip this step if there are no questions.
+4. **Research.** Start one `general-purpose` subagent per card, in parallel. Each reads only and changes nothing. Give it the card text, the direction, Taylor's answers, the open card list, the Template and Rules below, and tell it to return: a draft description, an epic, points, the Files list, blockers, and any question it could not settle. Check every path, function, and test name in the drafts against the code yourself.
 5. **Settle leftovers.** If the drafts raise new product questions, ask them in one more AskUserQuestion round.
 6. **Size.** Give each card 1, 2, 3, 5, or 8 points. Split a card over 8 into slices of 8 or less, each a full description in the Template. The original card becomes the first slice. Create the rest with `jira.py create` (no `needs-refinement` label), each blocked by the slice before it.
 7. **Label.** Remove `needs-refinement`. Add `parallelizable` only when the card's Files share no path with the Files of any other open card, including the others in this batch and cards In Progress or In Review. If another card has no Files list yet, judge from its text. Keep every other label.
@@ -35,7 +37,7 @@ the card.
 - **Goal:** <one or two sentences: what Taylor sees or can do once it is done>
 - **Done when:** <one to three short checks Taylor can make by hand, joined with semicolons>
 
-**Source:** <who asked and when>: "<the card's original text, trimmed>". <Taylor's answers that shaped it>. Builds on <Done cards it extends>.
+**Source:** <who asked and when>: "<the card's original text, trimmed>". <The direction, when given>. <Taylor's answers that shaped it>. Builds on <Done cards it extends>.
 
 **Workflow:**
 
@@ -73,4 +75,5 @@ the card.
 - Hand tests run before merge. Write `Needs Taylor (post-merge, because <reason>):` only when a check cannot run
   before merge, and say why.
 - Drop bug-report logs, and quote only the lines that explain the bug.
-- Never change a card that is not labeled `needs-refinement`, except to link it as a blocker.
+- Never change a card that is not labeled `needs-refinement` or named in the arguments, except to link it as a
+  blocker.

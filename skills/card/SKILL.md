@@ -101,7 +101,8 @@ not skip it.
    - If a Needs Taylor check needs made-up cards, create each one with `jira.py test-card PROJECT SUMMARY`, with
      a description that has whatever the check needs (headings, lists, and so on). It adds the `[TEST]` prefix and
      the `test-card` label, assigns the card to Taylor (unassigned cards don't show in Taylor's sprint), and adds it
-     to the active sprint. Name each card's key in the Needs Taylor step that uses it. Claude moves these cards to
+     to the active sprint. When the check starts the card from Maple, add `--repo <repo path>`: Maple refuses to
+     start a card without a worktree command, and `--repo` writes one that names the new card's key. Name each card's key in the Needs Taylor step that uses it. Claude moves these cards to
      `Done` at merge or close (see "Closing Test Cards"), so Taylor never has to.
 9. **Commit and push.** Use plain-English commit messages that follow this session's attribution instructions. Then `git push origin HEAD`.
 10. **Open the PR** with `gh pr create`:

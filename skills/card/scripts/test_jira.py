@@ -211,5 +211,62 @@ class TestListCards(unittest.TestCase):
                 list_cards.assert_not_called()
 
 
+class TestWorkflowMd(unittest.TestCase):
+    def test_workflow_md(self):
+        # given
+        cases = [
+            (
+                "repo under home",
+                "~/Documents/code/maple",
+                "MPL-617",
+                "`git -C ~/Documents/code/maple fetch origin && git -C ~/Documents/code/maple worktree add "
+                "~/Documents/code/wts/maple-mpl-617-test-card -b mpl-617-test-card --no-track origin/main`",
+            ),
+            (
+                "trailing slash",
+                "/home/bear/Documents/code/dotclaude/",
+                "DOT-3",
+                "worktree add ~/Documents/code/wts/dotclaude-dot-3-test-card -b dot-3-test-card --no-track",
+            ),
+        ]
+
+        for name, repo, key, want in cases:
+            with self.subTest(name):
+                # when
+                got = jira.workflow_md(repo, key)
+
+                # then
+                self.assertIn(want, got)
+
+
+class TestTestCard(unittest.TestCase):
+    def test_test_card_repo_adds_the_workflow(self):
+        # given
+        calls = []
+
+        def api(method, path, body=None):
+            calls.append((method, path, body))
+            if (method, path) == ("POST", "/rest/api/3/issue"):
+                return {"key": "MPL-9"}
+            if path.startswith("/rest/agile/1.0/board?"):
+                return {"values": [{"id": 1}]}
+            if path.endswith("sprint?state=active"):
+                return {"values": []}
+            return {}
+
+        with mock.patch.object(jira, "api", api), mock.patch.object(jira, "assign"):
+            with mock.patch.object(jira.sys, "stdin", io.StringIO("Check the dot.")):
+                with contextlib.redirect_stdout(io.StringIO()):
+                    # when
+                    jira.test_card("MPL", "Dot check", "~/Documents/code/maple")
+
+        # then
+        puts = [body for method, path, body in calls if (method, path) == ("PUT", "/rest/api/3/issue/MPL-9")]
+        self.assertEqual(1, len(puts))
+        text = str(puts[0])
+        self.assertIn("Check the dot.", text)
+        self.assertIn("maple-mpl-9-test-card", text)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -98,6 +98,24 @@ not skip it.
    - Start Pre-merge with a block that `cd`s into the worktree, and put setup Taylor needs first (a build, a throwaway
      config) in its own step. Make placeholders shell variables set at the top of the block that uses them, such as
      `IPHONE=192.0.2.5`, so the rest copies unchanged.
+   - Before writing the command that starts the app, such as `make try`, check that it works on this branch and on the
+     machine Taylor will run it on. Read the target in the Makefile, every script it calls, and the README section on
+     trying a branch. Check that each file it copies exists and has every setting the app requires, listing setting
+     names only and never values. Check the repo's recent PRs and open cards for known problems with it. Run the parts
+     the sandbox allows. Write the exact command that works, with any variables it needs and one plain sentence saying
+     why it needs them. Never copy the bare command from the card or from habit. If no form of it works, say so in the
+     PR and to Taylor instead of listing a step that fails.
+   - End Needs Taylor with a cleanup step whenever it has any steps. Make it the last Pre-merge step, and add one at the
+     end of Post-merge when those steps start or create anything. It:
+     1. Closes what the steps opened, then stops everything they started: app windows, background sessions, servers, and
+        containers. Use the repo's cleanup command, such as `make try-clean`, when it has one.
+     2. Deletes every file the steps made: throwaway configs, copied data, downloads, and test notes.
+     3. Lists anything still running or left on disk, with a command that changes nothing. Do this even when the app
+        should clean up after itself, because `make try` once left dozens of Claude sessions running for days. Give
+        the output that means nothing is left, and say what to do if something is.
+
+     Read the code to find what each step starts, and name each thing exactly. Never stop or delete by a pattern that
+     could match Taylor's real app, sessions, or files. Leave out test cards, because Claude closes them.
    - If a Needs Taylor check needs made-up cards, create each one with `jira.py test-card PROJECT SUMMARY`, with
      a description that has whatever the check needs (headings, lists, and so on). It adds the `[TEST]` prefix and
      the `test-card` label, assigns the card to Taylor (unassigned cards don't show in Taylor's sprint), and adds it
@@ -240,7 +258,9 @@ Run this after every change pushed once the PR is open, so the hand-test steps s
    or costs money.
 2. For every other step, Post-merge ones included, check each path, command, flag, script, make target, test card
    key, and expected text against the branch.
-3. Rewrite every stale step in the format from step 8, and update the PR body with
+3. Check again that the command that starts the app works, and that the cleanup step covers everything the steps now
+   start or create, as in step 8.
+4. Rewrite every stale step in the format from step 8, and update the PR body with
    `gh pr edit <number> --body-file <file>`.
 
 ## Review Round

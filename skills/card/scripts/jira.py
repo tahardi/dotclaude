@@ -26,10 +26,11 @@ USAGE = """usage:
                                           from stdin and turned into Jira formatting;
                                           an Epic gets --color or the first color no other open epic uses;
                                           prints the new key
-  python3 jira.py test-card PROJECT SUMMARY
+  python3 jira.py test-card PROJECT SUMMARY [--repo PATH]
                                           create a "[TEST]" Task labeled test-card, assigned to the token's user,
                                           in the project's active sprint; the description is Markdown read from
-                                          stdin (# headings, - and 1. lists); prints the new key last
+                                          stdin (# headings, - and 1. lists); --repo adds a Workflow with the
+                                          worktree command Maple needs to start the card; prints the new key last
   python3 jira.py list PROJECT [--label X] [--done]
                                           list open cards in PROJECT, optionally only those labeled X; --done
                                           lists Done cards instead
@@ -281,15 +282,31 @@ def create(project, summary, opts):
     print(new)
 
 
-def test_card(project, summary):
+def workflow_md(repo, key):
+    repo = repo.rstrip("/")
+    name = f"{os.path.basename(repo)}-{key.lower()}-test-card"
+    branch = f"{key.lower()}-test-card"
+    return (
+        "\n\n**Workflow:**\n\n"
+        f"1. `git -C {repo} fetch origin && git -C {repo} worktree add ~/Documents/code/wts/{name} -b {branch} "
+        "--no-track origin/main`\n"
+        "2. Work only inside that worktree. Never commit to `main`.\n"
+    )
+
+
+def test_card(project, summary, repo=None):
+    description = sys.stdin.read()
     fields = {
         "project": {"key": project},
         "summary": summary if summary.startswith("[TEST] ") else f"[TEST] {summary}",
         "issuetype": {"name": "Task"},
-        "description": convert(sys.stdin.read()),
+        "description": convert(description),
         "labels": ["test-card"],
     }
     new = api("POST", "/rest/api/3/issue", {"fields": fields})["key"]
+    if repo:
+        described = convert(description + workflow_md(repo, new))
+        api("PUT", f"/rest/api/3/issue/{new}", {"fields": {"description": described}})
     assign(new)
     board = api("GET", f"/rest/agile/1.0/board?projectKeyOrId={project}")["values"][0]["id"]
     sprints = api("GET", f"/rest/agile/1.0/board/{board}/sprint?state=active")["values"]
@@ -546,8 +563,10 @@ def main():
     if len(args) == 2 and args[0] == "versions" and re.fullmatch(r"[A-Z][A-Z0-9]+", args[1]):
         versions(args[1])
         return
-    if len(args) == 3 and args[0] == "test-card" and re.fullmatch(r"[A-Z][A-Z0-9]+", args[1]):
-        test_card(args[1], args[2])
+    if len(args) in (3, 5) and args[0] == "test-card" and re.fullmatch(r"[A-Z][A-Z0-9]+", args[1]):
+        if len(args) == 5 and args[3] != "--repo":
+            sys.exit(USAGE)
+        test_card(args[1], args[2], args[4] if len(args) == 5 else None)
         return
     if len(args) >= 2 and args[0] == "list" and re.fullmatch(r"[A-Z][A-Z0-9]+", args[1]):
         rest = args[2:]

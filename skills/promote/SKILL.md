@@ -37,8 +37,9 @@ Run this when there is no argument.
    placeholder each group may fill: run
    `python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py list MPL --label awaits-vibe`, and `jira.py get` each card it
    lists. A placeholder matches a group when a card in its "Blocked by" has `Labels: vibe` and builds the same feature
-   as the group. That card is the group's vibe card. A vibe card may block several cards, but only a blocked card
-   labeled `awaits-vibe` is its placeholder.
+   as the group. `get` lists blockers without labels, so run `jira.py get` on each blocker to read them. That card is
+   the group's vibe card. A vibe card may block several cards, but only a blocked card labeled `awaits-vibe` is its
+   placeholder.
 4. **Ask Taylor.** In one message, list the groups and ask which to promote. Run
    `python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py versions MPL` and ask for the release and the epic, each with a
    recommendation. Each release is a Roadmap milestone, or `Dugnad`, the catch-all for bug fixes, maintenance and
@@ -54,6 +55,8 @@ Run this when there is no argument.
    - Add one section after **Source:**: `**Vibe commits:**`, with one line per commit, oldest first:
      `- <repo> <full sha> <subject>`, where `<repo>` is `maple` or `dotclaude`.
    - Size the card in points as refine does.
+   - For a confirmed match, the description builds what the placeholder's summary and its vibe card's Goal say, since
+     the placeholder keeps that summary.
 6. **File each card.** Save the summary to `summary.txt` and the description to `description.md` in a new scratchpad
    folder for that card. For an unmatched group, run
    `python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py create MPL "$(cat <folder>/summary.txt)" --labels from-vibe --epic <epic> --points <n> --fix-version <release> < <folder>/description.md`

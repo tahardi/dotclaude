@@ -146,6 +146,20 @@ class TestPromoteSkill(unittest.TestCase):
         self.assertIn("python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py transition <vibe key> Done", commands)
         self.assertIn("Taylor confirms", " ".join(promote.split()))
 
+    def test_filled_placeholder_keeps_its_release_and_joins_the_sprint(self):
+        # given
+        promote = read_skill().split("## Promote")[1].split("## Rebase")[0]
+
+        # when
+        update = next(span for span in command_spans(promote) if "--remove-labels awaits-vibe" in span)
+        after = " ".join(promote[promote.index("transition <vibe key> Done"):].split())
+
+        # then
+        self.assertNotIn("--epic", update)
+        self.assertNotIn("--fix-version", update)
+        self.assertIn("every new and filled card", after)
+        self.assertIn("jira.py sprint-add MPL", after)
+
     def test_commands_pass_the_desktop_and_vm_deny_rules(self):
         # given
         rules = [

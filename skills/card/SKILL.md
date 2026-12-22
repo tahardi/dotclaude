@@ -60,8 +60,9 @@ not skip it.
 
 1. **Read the card.** Run `jira.py get KEY` and read all of it. If its labels include `awaits-vibe`, tell the user
    "`KEY` is a placeholder: finish its vibe card `<vibe key>` and run /promote to fill it in.", where `<vibe key>` is
-   the card in its "Blocked by" labeled `vibe`, and stop. If its labels include `vibe`, tell the user "`KEY` is a vibe
-   card: build it in a vibe session from Maple's Vibe page, not with /card.", and stop. Both stops come before "Owner
+   the card in its "Blocked by" labeled `vibe`; `get` lists blockers without labels, so run `jira.py get` on each to
+   find it. Then stop. If the card is not `Done` and its labels include `vibe`, tell the user "`KEY` is a vibe card:
+   build it in a vibe session from Maple's Vibe page, not with /card.", and stop. Both stops come before "Owner
    Check" changes anything, and `force` does not skip them. Then run "Owner Check" before anything else in this
    step. If the card is `Done`, tell the user and stop. If the card is `In Review` and has an open PR (see "Finding a
    card's PR"), skip to "Review Round". If the card is not `Done` and its PR is merged, run "Finishing a Merged Card"

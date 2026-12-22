@@ -33,7 +33,8 @@ USAGE = """usage:
                                           worktree command Maple needs to start the card; prints the new key last
   python3 jira.py list PROJECT [--label X] [--done]
                                           list open cards in PROJECT, optionally only those labeled X; --done
-                                          lists Done cards instead
+                                          lists Done cards instead; each line shows the card's epic and release
+                                          (release=none when it has none)
   python3 jira.py update KEY [--description -] [--add-labels a,b] [--remove-labels c,d] [--points N] [--epic KEY]
                              [--fix-version V]
                                           update a card; --description - reads the Markdown description from stdin;

@@ -46,6 +46,20 @@
             "command": "/usr/bin/jq -c --arg tabId \"$MAPLE_TAB_ID\" --arg event UserPromptSubmit '{tabId:$tabId,event:$event,notificationType:((.notification_type|strings)//null),backgroundTasks:[(.background_tasks//[])[].type|strings],crons:((.session_crons//[])|length),sessionId:((.session_id|strings)//null),source:((.source|strings)//null),error:((.error|strings)//null),errorDetails:(if (.error|type)==\"string\" then (((.error_details|strings)//(.last_assistant_message|strings)|.[0:500])//null) else null end)}' >> \"${MAPLE_HOOKS_FILE:-/dev/null}\""
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "vault",
+            "tool": "recall",
+            "input": {
+              "prompt": "${prompt}",
+              "session_id": "${session_id}"
+            },
+            "timeout": 5
+          }
+        ]
       }
     ],
     "Stop": [
@@ -64,6 +78,20 @@
           {
             "type": "command",
             "command": "/usr/bin/jq -c --arg tabId \"$MAPLE_TAB_ID\" --arg event SessionStart '{tabId:$tabId,event:$event,notificationType:((.notification_type|strings)//null),backgroundTasks:[(.background_tasks//[])[].type|strings],crons:((.session_crons//[])|length),sessionId:((.session_id|strings)//null),source:((.source|strings)//null),error:((.error|strings)//null),errorDetails:(if (.error|type)==\"string\" then (((.error_details|strings)//(.last_assistant_message|strings)|.[0:500])//null) else null end)}' >> \"${MAPLE_HOOKS_FILE:-/dev/null}\""
+          }
+        ]
+      },
+      {
+        "matcher": "clear|compact",
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "vault",
+            "tool": "recall_reset",
+            "input": {
+              "session_id": "${session_id}"
+            },
+            "timeout": 5
           }
         ]
       }

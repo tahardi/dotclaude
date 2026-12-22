@@ -546,6 +546,43 @@ class TestVmSettings(unittest.TestCase):
         self.assertRegex(login, r"^[a-z0-9-]+\[bot\]$")
         self.assertNotIn("MAPLE_CLAUDE_LOGIN", desktop.get("env", {}))
 
+    def test_vault_recall_hooks(self):
+        # given
+        hooks = read_json(VM_MANAGED)["hooks"]
+
+        # when
+        prompt = [h for g in hooks["UserPromptSubmit"] for h in g["hooks"] if h["type"] == "mcp_tool"]
+        session = [(g.get("matcher"), h) for g in hooks["SessionStart"] for h in g["hooks"] if h["type"] == "mcp_tool"]
+
+        # then
+        self.assertEqual(
+            prompt,
+            [
+                {
+                    "type": "mcp_tool",
+                    "server": "vault",
+                    "tool": "recall",
+                    "input": {"prompt": "${prompt}", "session_id": "${session_id}"},
+                    "timeout": 5,
+                }
+            ],
+        )
+        self.assertEqual(
+            session,
+            [
+                (
+                    "clear|compact",
+                    {
+                        "type": "mcp_tool",
+                        "server": "vault",
+                        "tool": "recall_reset",
+                        "input": {"session_id": "${session_id}"},
+                        "timeout": 5,
+                    },
+                )
+            ],
+        )
+
     def test_vm_managed_mcp(self):
         # given
         path = VM_MANAGED_MCP

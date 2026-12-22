@@ -33,11 +33,13 @@ USAGE = """usage:
                                           worktree command Maple needs to start the card; prints the new key last
   python3 jira.py list PROJECT [--label X] [--done]
                                           list open cards in PROJECT, optionally only those labeled X; --done
-                                          lists Done cards instead
+                                          lists Done cards instead; each line shows the card's epic and release
+                                          (release=none when it has none)
   python3 jira.py update KEY [--description -] [--add-labels a,b] [--remove-labels c,d] [--points N] [--epic KEY]
                              [--fix-version V]
                                           update a card; --description - reads the Markdown description from stdin;
-                                          --fix-version takes a release name or a unique prefix of one ("A1")
+                                          --fix-version takes a release name or a unique prefix of one
+                                          ("02 Agents code in the VM" or "02")
   python3 jira.py link BLOCKER BLOCKED    mark BLOCKER as blocking BLOCKED
   python3 jira.py attach KEY FILE         attach FILE to KEY
   python3 jira.py create-project KEY NAME create a team-managed Scrum project led by the token's user; prints the
@@ -200,10 +202,13 @@ def list_cards(project, label, done=False):
     if label:
         jql += f' AND labels = "{label}"'
     jql += " ORDER BY key"
-    for issue in search(jql, "summary,status,issuetype,parent"):
+    for issue in search(jql, "summary,status,issuetype,parent,fixVersions"):
         f = issue["fields"]
         epic = (f.get("parent") or {}).get("key", "none")
-        print(f"{issue['key']} {f['issuetype']['name']} ({f['status']['name']}) epic={epic} {f['summary']}")
+        names = ", ".join(v["name"] for v in f.get("fixVersions") or [])
+        release = f'"{names}"' if names else "none"
+        kind = f"{f['issuetype']['name']} ({f['status']['name']})"
+        print(f"{issue['key']} {kind} epic={epic} release={release} {f['summary']}")
 
 
 def versions(project):

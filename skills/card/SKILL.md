@@ -538,7 +538,7 @@ above.
 
 - A blocker is open (step 2).
 - The card is labeled `awaits-vibe`: it is a placeholder that /promote fills in (step 1).
-- The card is labeled `vibe`: it is built in a vibe session, not with /card (step 1).
+- The card is not `Done` and is labeled `vibe`: it is built in a vibe session, not with /card (step 1).
 - The card contradicts itself or CLAUDE.md in a way the smallest-change rule cannot settle.
 - A command needs `sudo`, an interactive login, or a secret you don't have.
 - CI is still failing after 3 fix rounds.

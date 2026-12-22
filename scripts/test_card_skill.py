@@ -28,7 +28,7 @@ class TestCardSkill(unittest.TestCase):
         self.assertIn("run /promote to fill it in", step)
         self.assertIn("build it in a vibe session", step)
         self.assertIn("`force` does not skip them", step)
-        self.assertLess(step.index("`awaits-vibe`"), step.index("Owner Check"))
+        self.assertLess(step.index("is a vibe card"), step.index('Then run "Owner Check"'))
         self.assertIn("If the card is not `Done` and its labels include `vibe`", step)
 
     def test_stop_and_ask_lists_vibe_and_placeholder_cards(self):
@@ -40,7 +40,7 @@ class TestCardSkill(unittest.TestCase):
 
         # then
         self.assertIn("labeled `awaits-vibe`", stops)
-        self.assertIn("labeled `vibe`", stops)
+        self.assertIn("is not `Done` and is labeled `vibe`", stops)
 
 
 if __name__ == "__main__":

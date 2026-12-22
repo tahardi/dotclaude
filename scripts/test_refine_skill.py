@@ -62,6 +62,7 @@ class TestRefineSkill(unittest.TestCase):
         # then
         self.assertTrue(any("--labels vibe" in span and "--blocks KEY" in span for span in creates), creates)
         self.assertTrue(placeholders)
+        self.assertIn("the epic and release settled for KEY in steps 3 to 5", process)
         for span in placeholders:
             with self.subTest(span):
                 self.assertNotIn("--points", span)

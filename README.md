@@ -7,8 +7,8 @@ Taylor's Claude Code configuration: global instructions, skills, and settings. C
 | `CLAUDE.md` | Global instructions |
 | `skills/card`, `skills/project`, `skills/refine`, `skills/retro` | Skills |
 | `skills/audit` | `/audit` runs `xena audit`, explains each drift, and checks Claude config drift the binary cannot |
-| `skills/beta` | `/beta` runs a Beta session that Maple's Vibe page starts: it changes Maple and dotclaude in the session's own worktrees, runs a quick check, rebases onto `beta`, and pushes each change to `beta` |
-| `skills/promote` | `/promote` runs in a Beta session: it groups beta-only Maple and dotclaude commits by feature and files the picked groups as refined cards in the active sprint; `/promote rebase` moves beta onto main without the promoted commits |
+| `skills/vibe` | `/vibe` runs a Vibe session that Maple's Vibe page starts: it changes Maple and dotclaude in the session's own worktrees, runs a quick check, rebases onto `vibe`, and pushes each change to `vibe` |
+| `skills/promote` | `/promote` runs in a Vibe session: it groups vibe-only Maple and dotclaude commits by feature and files the picked groups as refined cards in the active sprint; `/promote rebase` moves vibe onto main without the promoted commits |
 | `skills/repo-security-review` | `/repo-security-review` reviews a whole repo and files each weakness as one Jira card, listing every place it appears |
 | `settings/desktop.json` | Desktop `~/.claude/settings.json`: permission prompts, sandbox on, no unsandboxed retries, write access to each repo's `.git` |
 | `settings/vm-managed.json`, `settings/vm-managed-mcp.json` | Xena VM managed settings and MCP servers, installed root-owned as `/etc/claude-code/managed-settings.json` and `managed-mcp.json` |

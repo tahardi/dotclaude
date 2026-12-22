@@ -13,7 +13,7 @@ Rewrite open cards so the /card skill can implement them without asking anything
 `--`, name the exact cards to refine. Text after `--` is Taylor's direction: where the project is heading now. When
 there is a direction, each card must serve it; it outranks the card's original text and older plans.
 
-**Jira helper:** `python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py` with `get KEY`, `list PROJECT [--label X] [--done]`, `versions PROJECT`, `update KEY [--description -] [--add-labels a,b] [--remove-labels c,d] [--points N] [--epic KEY] [--fix-version V]` (`--description -` reads the description from stdin), `link BLOCKER BLOCKED`, and `create PROJECT SUMMARY [--epic KEY] [--labels a,b] [--points N] [--fix-version V] [--blocked-by K1,K2] [--blocks K3]` (description on stdin). `--fix-version` takes a release name or a unique prefix of one, such as `02 Agents code in the VM`, or its short form `02`. Never print or echo `~/.config/jira/env`.
+**Jira helper:** `python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py` with `get KEY`, `list PROJECT [--label X] [--done]`, `versions PROJECT`, `update KEY [--description -] [--add-labels a,b] [--remove-labels c,d] [--points N] [--epic KEY] [--fix-version V]` (`--description -` reads the description from stdin), `link BLOCKER BLOCKED`, and `create PROJECT SUMMARY [--epic KEY] [--labels a,b] [--points N] [--fix-version V] [--blocked-by K1,K2] [--blocks K3]` (description on stdin). `--fix-version` takes a release name, such as `02 Agents code in the VM`, or a unique prefix of one, such as `02`. Never print or echo `~/.config/jira/env`.
 
 ## Process
 

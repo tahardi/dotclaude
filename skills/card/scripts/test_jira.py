@@ -28,11 +28,12 @@ class TestPickVersion(unittest.TestCase):
             {"id": "10001", "name": "02 Agents code in the VM"},
             {"id": "10002", "name": "06 Maple verifies the cloud VM"},
             {"id": "10003", "name": "Dugnad"},
+            {"id": "10004", "name": "Dugnad tweaks"},
         ]
         cases = [
             ("exact name", "02 Agents code in the VM", "10001"),
             ("unique prefix", "01", "10000"),
-            ("whole name is a prefix of nothing else", "Dugnad", "10003"),
+            ("exact name wins over a longer name it starts", "Dugnad", "10003"),
         ]
 
         for name, given, want in cases:
@@ -153,13 +154,15 @@ class TestListCards(unittest.TestCase):
 
     def test_list_cards_reads_every_page(self):
         # given
-        def card(key):
-            return {"key": key, "fields": {"summary": key, "status": {"name": "Done"}, "issuetype": {"name": "Task"}}}
+        def card(key, releases=()):
+            fields = {"summary": key, "status": {"name": "Done"}, "issuetype": {"name": "Task"}}
+            fields["fixVersions"] = [{"name": r} for r in releases]
+            return {"key": key, "fields": fields}
 
         def api(method, path, body=None):
             query = urllib.parse.parse_qs(urllib.parse.urlparse(path).query)
             if "nextPageToken" in query:
-                return {"issues": [card("MPL-2")]}
+                return {"issues": [card("MPL-2", ["02 Agents code in the VM", "Dugnad"])]}
             return {"issues": [card("MPL-1")], "nextPageToken": "page-2"}
 
         out = io.StringIO()
@@ -171,7 +174,8 @@ class TestListCards(unittest.TestCase):
 
         # then
         self.assertEqual(
-            "MPL-1 Task (Done) epic=none MPL-1\nMPL-2 Task (Done) epic=none MPL-2\n",
+            'MPL-1 Task (Done) epic=none release=none MPL-1\n'
+            'MPL-2 Task (Done) epic=none release="02 Agents code in the VM, Dugnad" MPL-2\n',
             out.getvalue(),
         )
 

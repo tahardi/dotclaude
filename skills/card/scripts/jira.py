@@ -201,10 +201,13 @@ def list_cards(project, label, done=False):
     if label:
         jql += f' AND labels = "{label}"'
     jql += " ORDER BY key"
-    for issue in search(jql, "summary,status,issuetype,parent"):
+    for issue in search(jql, "summary,status,issuetype,parent,fixVersions"):
         f = issue["fields"]
         epic = (f.get("parent") or {}).get("key", "none")
-        print(f"{issue['key']} {f['issuetype']['name']} ({f['status']['name']}) epic={epic} {f['summary']}")
+        names = ", ".join(v["name"] for v in f.get("fixVersions") or [])
+        release = f'"{names}"' if names else "none"
+        kind = f"{f['issuetype']['name']} ({f['status']['name']})"
+        print(f"{issue['key']} {kind} epic={epic} release={release} {f['summary']}")
 
 
 def versions(project):

@@ -24,15 +24,16 @@ class TestPickVersion(unittest.TestCase):
     def test_pick_version(self):
         # given
         found = [
-            {"id": "10000", "name": "A0 Land the vibe work"},
-            {"id": "10001", "name": "A1 VM-first"},
-            {"id": "10002", "name": "B0 Find the feel"},
-            {"id": "10003", "name": "Detour"},
+            {"id": "10000", "name": "01 Vibe work lands on main"},
+            {"id": "10001", "name": "02 Agents code in the VM"},
+            {"id": "10002", "name": "06 Maple verifies the cloud VM"},
+            {"id": "10003", "name": "Dugnad"},
+            {"id": "10004", "name": "Dugnad tweaks"},
         ]
         cases = [
-            ("exact name", "A1 VM-first", "10001"),
-            ("unique prefix", "B0", "10002"),
-            ("whole name is a prefix of nothing else", "Detour", "10003"),
+            ("exact name", "02 Agents code in the VM", "10001"),
+            ("unique prefix", "01", "10000"),
+            ("exact name wins over a longer name it starts", "Dugnad", "10003"),
         ]
 
         for name, given, want in cases:
@@ -46,13 +47,14 @@ class TestPickVersion(unittest.TestCase):
     def test_pick_version_errors(self):
         # given
         found = [
-            {"id": "10000", "name": "A0 Land the vibe work"},
-            {"id": "10001", "name": "A1 VM-first"},
+            {"id": "10000", "name": "01 Vibe work lands on main"},
+            {"id": "10001", "name": "02 Agents code in the VM"},
         ]
+        listed = "01 Vibe work lands on main, 02 Agents code in the VM"
         cases = [
-            ("no match", found, "C9", "matched 0", "A0 Land the vibe work, A1 VM-first"),
-            ("several matches", found, "A", "matched 2", "A0 Land the vibe work, A1 VM-first"),
-            ("no releases at all", [], "A0", "matched 0", "none"),
+            ("no match", found, "Dugnad", "matched 0", listed),
+            ("several matches", found, "0", "matched 2", listed),
+            ("no releases at all", [], "Dugnad", "matched 0", "none"),
         ]
 
         for name, releases, given, count, listed in cases:
@@ -152,13 +154,15 @@ class TestListCards(unittest.TestCase):
 
     def test_list_cards_reads_every_page(self):
         # given
-        def card(key):
-            return {"key": key, "fields": {"summary": key, "status": {"name": "Done"}, "issuetype": {"name": "Task"}}}
+        def card(key, releases=()):
+            fields = {"summary": key, "status": {"name": "Done"}, "issuetype": {"name": "Task"}}
+            fields["fixVersions"] = [{"name": r} for r in releases]
+            return {"key": key, "fields": fields}
 
         def api(method, path, body=None):
             query = urllib.parse.parse_qs(urllib.parse.urlparse(path).query)
             if "nextPageToken" in query:
-                return {"issues": [card("MPL-2")]}
+                return {"issues": [card("MPL-2", ["02 Agents code in the VM", "Dugnad"])]}
             return {"issues": [card("MPL-1")], "nextPageToken": "page-2"}
 
         out = io.StringIO()
@@ -170,7 +174,8 @@ class TestListCards(unittest.TestCase):
 
         # then
         self.assertEqual(
-            "MPL-1 Task (Done) epic=none MPL-1\nMPL-2 Task (Done) epic=none MPL-2\n",
+            'MPL-1 Task (Done) epic=none release=none MPL-1\n'
+            'MPL-2 Task (Done) epic=none release="02 Agents code in the VM, Dugnad" MPL-2\n',
             out.getvalue(),
         )
 

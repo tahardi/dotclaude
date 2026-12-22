@@ -24,15 +24,15 @@ class TestPickVersion(unittest.TestCase):
     def test_pick_version(self):
         # given
         found = [
-            {"id": "10000", "name": "A0 Land the vibe work"},
-            {"id": "10001", "name": "A1 VM-first"},
-            {"id": "10002", "name": "B0 Find the feel"},
-            {"id": "10003", "name": "Detour"},
+            {"id": "10000", "name": "01 Vibe work lands on main"},
+            {"id": "10001", "name": "02 Agents code in the VM"},
+            {"id": "10002", "name": "06 Maple verifies the cloud VM"},
+            {"id": "10003", "name": "Dugnad"},
         ]
         cases = [
-            ("exact name", "A1 VM-first", "10001"),
-            ("unique prefix", "B0", "10002"),
-            ("whole name is a prefix of nothing else", "Detour", "10003"),
+            ("exact name", "02 Agents code in the VM", "10001"),
+            ("unique prefix", "01", "10000"),
+            ("whole name is a prefix of nothing else", "Dugnad", "10003"),
         ]
 
         for name, given, want in cases:
@@ -46,13 +46,14 @@ class TestPickVersion(unittest.TestCase):
     def test_pick_version_errors(self):
         # given
         found = [
-            {"id": "10000", "name": "A0 Land the vibe work"},
-            {"id": "10001", "name": "A1 VM-first"},
+            {"id": "10000", "name": "01 Vibe work lands on main"},
+            {"id": "10001", "name": "02 Agents code in the VM"},
         ]
+        listed = "01 Vibe work lands on main, 02 Agents code in the VM"
         cases = [
-            ("no match", found, "C9", "matched 0", "A0 Land the vibe work, A1 VM-first"),
-            ("several matches", found, "A", "matched 2", "A0 Land the vibe work, A1 VM-first"),
-            ("no releases at all", [], "A0", "matched 0", "none"),
+            ("no match", found, "Dugnad", "matched 0", listed),
+            ("several matches", found, "0", "matched 2", listed),
+            ("no releases at all", [], "Dugnad", "matched 0", "none"),
         ]
 
         for name, releases, given, count, listed in cases:

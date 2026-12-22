@@ -37,7 +37,8 @@ USAGE = """usage:
   python3 jira.py update KEY [--description -] [--add-labels a,b] [--remove-labels c,d] [--points N] [--epic KEY]
                              [--fix-version V]
                                           update a card; --description - reads the Markdown description from stdin;
-                                          --fix-version takes a release name or a unique prefix of one ("A1")
+                                          --fix-version takes a release name or a unique prefix of one
+                                          ("02 Agents code in the VM" or "02")
   python3 jira.py link BLOCKER BLOCKED    mark BLOCKER as blocking BLOCKED
   python3 jira.py attach KEY FILE         attach FILE to KEY
   python3 jira.py create-project KEY NAME create a team-managed Scrum project led by the token's user; prints the

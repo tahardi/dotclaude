@@ -130,9 +130,9 @@ class TestListCards(unittest.TestCase):
         cases = [
             (
                 "done cards with a label",
-                ("MPL", "from-beta"),
+                ("MPL", "from-vibe"),
                 {"done": True},
-                'project = MPL AND statusCategory = Done AND labels = "from-beta" ORDER BY key',
+                'project = MPL AND statusCategory = Done AND labels = "from-vibe" ORDER BY key',
             ),
             ("open cards", ("MPL", None), {}, "project = MPL AND statusCategory != Done ORDER BY key"),
         ]
@@ -170,7 +170,7 @@ class TestListCards(unittest.TestCase):
         with mock.patch.object(jira, "api", api):
             # when
             with contextlib.redirect_stdout(out):
-                jira.list_cards("MPL", "from-beta", done=True)
+                jira.list_cards("MPL", "from-vibe", done=True)
 
         # then
         self.assertEqual(

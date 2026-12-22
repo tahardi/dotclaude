@@ -46,29 +46,29 @@ class TestPromoteSkill(unittest.TestCase):
         self.assertIn('\nargument-hint: "[rebase]"\n', front)
         self.assertIn("\ndisable-model-invocation: true\n", front)
 
-    def test_lists_beta_commits_of_both_repos(self):
+    def test_lists_vibe_commits_of_both_repos(self):
         # given
         skill = read_skill()
 
         # when
-        found = [text for text in ["origin/main..origin/beta", "~/Documents/code/maple", "~/Documents/code/dotclaude"]
+        found = [text for text in ["origin/main..origin/vibe", "~/Documents/code/maple", "~/Documents/code/dotclaude"]
                  if text in skill]
 
         # then
-        self.assertEqual(found, ["origin/main..origin/beta", "~/Documents/code/maple", "~/Documents/code/dotclaude"])
+        self.assertEqual(found, ["origin/main..origin/vibe", "~/Documents/code/maple", "~/Documents/code/dotclaude"])
 
-    def test_rebases_the_beta_session_worktrees(self):
+    def test_rebases_the_vibe_session_worktrees(self):
         # given
         skill = read_skill()
 
         # when
-        named = [wt for wt in ["maple-beta-work", "dotclaude-beta"] if wt in skill]
+        named = [wt for wt in ["maple-vibe-work", "dotclaude-vibe"] if wt in skill]
 
         # then
-        self.assertEqual(named, ["maple-beta-work", "dotclaude-beta"])
-        self.assertIsNone(re.search(r"maple-beta(?!-work)", skill))
+        self.assertEqual(named, ["maple-vibe-work", "dotclaude-vibe"])
+        self.assertIsNone(re.search(r"maple-vibe(?!-work)", skill))
 
-    def test_rebuilds_beta_on_main_and_fixes_the_cards(self):
+    def test_rebuilds_vibe_on_main_and_fixes_the_cards(self):
         # given
         rebase = read_skill().split("## Rebase")[1]
         commands = command_spans(rebase)
@@ -81,9 +81,9 @@ class TestPromoteSkill(unittest.TestCase):
                 "git -C <wt> cherry-pick <sha>",
                 "git -C <wt> cherry-pick --continue",
                 "git -C <wt> cherry-pick --skip",
-                "git -C <wt> switch -C beta",
+                "git -C <wt> switch -C vibe",
                 "python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py update <key> --description - < <file>",
-                "python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py list MPL --label from-beta --done",
+                "python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py list MPL --label from-vibe --done",
                 "git -C <wt> log --oneline --fixed-strings --grep='[<key>]' origin/main",
             ]
             if want not in commands
@@ -101,7 +101,7 @@ class TestPromoteSkill(unittest.TestCase):
         commands = command_spans(promote)
 
         # then
-        self.assertIn("python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py list MPL --label from-beta --done", commands)
+        self.assertIn("python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py list MPL --label from-vibe --done", commands)
         self.assertNotIn("merge-base", promote)
 
     def test_follows_the_refine_template(self):
@@ -109,10 +109,10 @@ class TestPromoteSkill(unittest.TestCase):
         skill = read_skill()
 
         # when
-        found = [text for text in ["${CLAUDE_SKILL_DIR}/../refine/SKILL.md", "**Beta commits:**"] if text in skill]
+        found = [text for text in ["${CLAUDE_SKILL_DIR}/../refine/SKILL.md", "**Vibe commits:**"] if text in skill]
 
         # then
-        self.assertEqual(found, ["${CLAUDE_SKILL_DIR}/../refine/SKILL.md", "**Beta commits:**"])
+        self.assertEqual(found, ["${CLAUDE_SKILL_DIR}/../refine/SKILL.md", "**Vibe commits:**"])
 
     def test_files_cards_in_the_active_sprint(self):
         # given
@@ -126,7 +126,7 @@ class TestPromoteSkill(unittest.TestCase):
         for span in creates:
             with self.subTest(span):
                 self.assertIn('MPL "$(cat ', span)
-                self.assertIn("--labels from-beta", span)
+                self.assertIn("--labels from-vibe", span)
         self.assertIn("jira.py sprint-add MPL", skill)
 
     def test_commands_pass_the_desktop_and_vm_deny_rules(self):
@@ -178,7 +178,7 @@ class TestPromoteSkill(unittest.TestCase):
         for span in pushes:
             with self.subTest(span):
                 self.assertTrue(span.startswith("! git -C "), span)
-                self.assertIn("--force-with-lease=beta:<old beta> origin beta", span)
+                self.assertIn("--force-with-lease=vibe:<old vibe> origin vibe", span)
 
     def test_checks_session_branches_for_unpushed_work(self):
         # given
@@ -188,8 +188,8 @@ class TestPromoteSkill(unittest.TestCase):
         commands = [without_git_dir(span) for span in command_spans(skill)]
 
         # then
-        self.assertIn("git log --oneline --branches='beta-*' --not origin/beta", commands)
-        self.assertIn("close every open Beta session", " ".join(skill.split()))
+        self.assertIn("git log --oneline --branches='vibe-*' --not origin/vibe", commands)
+        self.assertIn("close every open Vibe session", " ".join(skill.split()))
 
     def test_removes_session_worktrees_after_the_rebase(self):
         # given
@@ -200,23 +200,23 @@ class TestPromoteSkill(unittest.TestCase):
 
         # then
         self.assertIn("git worktree remove <path>", commands)
-        self.assertIn("git branch -D beta-<id>", commands)
-        self.assertIn("git log --oneline <old beta>..HEAD", commands)
-        self.assertLess(skill.index("Ask Taylor to push"), skill.index("Remove the Beta session worktrees"))
+        self.assertIn("git branch -D vibe-<id>", commands)
+        self.assertIn("git log --oneline <old vibe>..HEAD", commands)
+        self.assertLess(skill.index("Ask Taylor to push"), skill.index("Remove the Vibe session worktrees"))
 
     def test_keeps_its_own_session_worktrees(self):
         # given
         skill = " ".join(read_skill().split())
 
         # when
-        step = skill[skill.index("Remove the Beta session worktrees"):]
+        step = skill[skill.index("Remove the Vibe session worktrees"):]
 
         # then
         self.assertIn("Keep this session's own worktrees", step)
         self.assertIn("close this vibe last", step)
         self.assertIn("closing this one last, after the final report", skill[: skill.index("Confirm and fix the cards")])
 
-    def test_creates_the_beta_worktree_when_it_is_missing(self):
+    def test_creates_the_vibe_worktree_when_it_is_missing(self):
         # given
         skill = read_skill()
 
@@ -224,7 +224,17 @@ class TestPromoteSkill(unittest.TestCase):
         commands = [without_git_dir(span) for span in command_spans(skill)]
 
         # then
-        self.assertIn("git worktree add <wt> beta", commands)
+        self.assertIn("git worktree add <wt> vibe", commands)
+
+    def test_never_says_beta(self):
+        # given
+        skill = read_skill()
+
+        # when
+        found = re.search(r"beta", skill, re.I)
+
+        # then
+        self.assertIsNone(found)
 
 
 if __name__ == "__main__":

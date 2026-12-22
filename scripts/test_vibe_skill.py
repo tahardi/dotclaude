@@ -8,11 +8,11 @@ import unittest
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DESKTOP = os.path.join(REPO, "settings", "desktop.json")
 VM_MANAGED = os.path.join(REPO, "settings", "vm-managed.json")
-BETA_SKILL = os.path.join(REPO, "skills", "beta", "SKILL.md")
+VIBE_SKILL = os.path.join(REPO, "skills", "vibe", "SKILL.md")
 
 
 def read_skill():
-    with open(BETA_SKILL) as f:
+    with open(VIBE_SKILL) as f:
         return f.read()
 
 
@@ -25,7 +25,7 @@ def command_spans(skill):
     return [span for span in re.findall(r"`([^`]+)`", skill) if re.match(r"(git|gh|make|npx) ", span)]
 
 
-class TestBetaSkill(unittest.TestCase):
+class TestVibeSkill(unittest.TestCase):
     def test_frontmatter(self):
         # given
         skill = read_skill()
@@ -34,7 +34,7 @@ class TestBetaSkill(unittest.TestCase):
         front = skill.split("---")[1]
 
         # then
-        self.assertIn("\nname: beta\n", front)
+        self.assertIn("\nname: vibe\n", front)
         self.assertIn("\ndisable-model-invocation: true\n", front)
         self.assertIn("\nargument-hint: <maple worktree> <dotclaude worktree> <session name>\n", front)
 
@@ -67,7 +67,7 @@ class TestBetaSkill(unittest.TestCase):
 
         # then
         self.assertTrue(hooks)
-        self.assertEqual(pushes, ["git push origin HEAD:beta"])
+        self.assertEqual(pushes, ["git push origin HEAD:vibe"])
         for hook in hooks:
             for push in pushes:
                 with self.subTest(hook=hook, push=push):
@@ -95,8 +95,8 @@ class TestBetaSkill(unittest.TestCase):
         spans = command_spans(skill)
 
         # then
-        self.assertIn("make secrets SINCE=origin/beta", spans)
-        self.assertIn("make -C <dotclaude worktree> secrets SCAN=<maple worktree> SINCE=origin/beta", spans)
+        self.assertIn("make secrets SINCE=origin/vibe", spans)
+        self.assertIn("make -C <dotclaude worktree> secrets SCAN=<maple worktree> SINCE=origin/vibe", spans)
 
     def test_commits_take_the_message_from_a_file(self):
         # given
@@ -113,11 +113,11 @@ class TestBetaSkill(unittest.TestCase):
         skill = " ".join(re.sub(r"^git -C \S+ ", "git ", span) for span in command_spans(read_skill()))
 
         # when
-        found = [text for text in ["git merge --no-ff -F", "origin/main", "git pull --no-rebase origin beta"]
+        found = [text for text in ["git merge --no-ff -F", "origin/main", "git pull --no-rebase origin vibe"]
                  if text in skill]
 
         # then
-        self.assertEqual(found, ["git merge --no-ff -F", "origin/main", "git pull --no-rebase origin beta"])
+        self.assertEqual(found, ["git merge --no-ff -F", "origin/main", "git pull --no-rebase origin vibe"])
 
     def test_merge_runs_the_quick_check_before_pushing(self):
         # given
@@ -144,7 +144,7 @@ class TestBetaSkill(unittest.TestCase):
         # then
         self.assertEqual(found, expected)
 
-    def test_works_on_its_own_session_branch_and_rebases_onto_beta(self):
+    def test_works_on_its_own_session_branch_and_rebases_onto_vibe(self):
         # given
         skill = read_skill()
 
@@ -152,10 +152,10 @@ class TestBetaSkill(unittest.TestCase):
         commands = [re.sub(r"^git -C \S+ ", "git ", span) for span in command_spans(skill)]
 
         # then
-        self.assertIn("git pull --rebase origin beta", commands)
+        self.assertIn("git pull --rebase origin vibe", commands)
         self.assertIn("git rev-list --count HEAD..origin/main", commands)
-        self.assertNotIn("git pull --ff-only origin beta", commands)
-        self.assertIn("`beta-<id>`", skill)
+        self.assertNotIn("git pull --ff-only origin vibe", commands)
+        self.assertIn("`vibe-<id>`", skill)
 
     def test_session_names_start_with_vibe(self):
         # given
@@ -184,10 +184,30 @@ class TestBetaSkill(unittest.TestCase):
         skill = read_skill()
 
         # when
-        found = [text for text in ["Restart into beta", "Restart into Vibemode"] if text in skill]
+        found = "Restart into Vibemode" in skill
 
         # then
-        self.assertEqual(found, ["Restart into Vibemode"])
+        self.assertTrue(found)
+
+    def test_writes_a_vibe_session_trailer(self):
+        # given
+        skill = read_skill()
+
+        # when
+        found = "`Vibe-Session: <session name>`" in skill
+
+        # then
+        self.assertTrue(found)
+
+    def test_never_says_beta(self):
+        # given
+        skill = read_skill()
+
+        # when
+        found = re.search(r"beta", skill, re.I)
+
+        # then
+        self.assertIsNone(found)
 
 
 if __name__ == "__main__":

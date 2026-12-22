@@ -38,6 +38,29 @@ class TestRefineSkill(unittest.TestCase):
         # then
         self.assertIn("With card keys, refine exactly those, whatever their labels.", find)
 
+    def test_skips_vibe_cards_unless_named(self):
+        # given
+        skill = read_skill()
+
+        # when
+        find = next(line for line in skill.splitlines() if line.startswith("1. **Find the cards.**"))
+
+        # then
+        self.assertIn("`vibe`", find)
+        self.assertIn("`awaits-vibe`", find)
+
+    def test_offers_the_vibe_split(self):
+        # given
+        skill = read_skill()
+
+        # when
+        process = flat(skill.split("## Process")[1].split("## Template")[0])
+
+        # then
+        self.assertIn("--labels vibe", process)
+        self.assertIn("--add-labels awaits-vibe", process)
+        self.assertIn('"Vibe: <summary>"', process)
+
     def test_direction_outranks_the_card(self):
         # given
         skill = read_skill()

@@ -129,6 +129,23 @@ class TestPromoteSkill(unittest.TestCase):
                 self.assertIn("--labels from-vibe", span)
         self.assertIn("jira.py sprint-add MPL", skill)
 
+    def test_fills_a_waiting_placeholder(self):
+        # given
+        promote = read_skill().split("## Promote")[1].split("## Rebase")[0]
+
+        # when
+        commands = command_spans(promote)
+        updates = [span for span in commands if "jira.py update <key>" in span]
+
+        # then
+        self.assertIn("python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py list MPL --label awaits-vibe", commands)
+        self.assertTrue(
+            any("--add-labels from-vibe" in span and "--remove-labels awaits-vibe" in span for span in updates),
+            updates,
+        )
+        self.assertIn("python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py transition <vibe key> Done", commands)
+        self.assertIn("Taylor confirms", " ".join(promote.split()))
+
     def test_commands_pass_the_desktop_and_vm_deny_rules(self):
         # given
         rules = [

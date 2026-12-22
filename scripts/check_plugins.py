@@ -41,6 +41,7 @@ def require(entry: dict, keys: list[str], label: str) -> None:
 
 def validate_plugin(plugin: dict) -> None:
     require(plugin, ["name", "source", "version"], "plugin")
+
     if plugin.get("scope", "desktop") not in ("desktop", "vm"):
         raise ValueError(f"plugin {plugin['name']}: unknown scope {plugin['scope']}")
 

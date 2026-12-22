@@ -265,6 +265,12 @@ def desktop_only_on_desktop(f):
     f.allowlist["plugins"][1]["scope"] = "desktop"
 
 
+def vm_only_missing_on_desktop(f):
+    f.allowlist["plugins"][1]["scope"] = "vm"
+    del f.installed["plugins"]["beta@market-b"]
+    del f.marketplaces["market-b"]
+
+
 def unlisted_marketplace(f):
     f.marketplaces["market-c"] = {"source": {"source": "github", "repo": "example/market-c"}}
 
@@ -413,6 +419,7 @@ class TestCheck(unittest.TestCase):
                 ],
             ),
             ("desktop-only plugin on desktop", desktop_only_on_desktop, "desktop", []),
+            ("vm-only plugin missing on desktop", vm_only_missing_on_desktop, "desktop", []),
         ]
         for name, change, scope, want in cases:
             with self.subTest(name):
@@ -521,6 +528,7 @@ class TestMain(unittest.TestCase):
                 2,
                 "check_plugins: reading allowlist: plugin alpha@market-a: missing source",
             ),
+            ("happy path - allowlist plugin vm scope", lambda f: alpha(f).update(scope="vm"), 0, ""),
             (
                 "error - allowlist plugin unknown scope",
                 lambda f: alpha(f).update(scope="laptop"),

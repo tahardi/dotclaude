@@ -75,8 +75,8 @@ plugins:
   - name: anchorhold@anchorhold
     scope: desktop
     source: github:tahardi/anchorhold
-    version: 6ccdeb8f7d10
-    commit: 6ccdeb8f7d105dd792bc90e1c763a80217a44009
+    version: 38ba478797e6
+    commit: 38ba478797e6e5abd7006e3557ef1d41ee5b5325
     hosts: []
     disabled_features: []
 mcp_servers:

@@ -38,7 +38,7 @@ test_desktop_links_files() {
 		"skills/refine:skills/refine" \
 		"skills/retro:skills/retro" \
 		"skills/audit:skills/audit" \
-		"skills/beta:skills/beta" \
+		"skills/vibe:skills/vibe" \
 		"skills/promote:skills/promote" \
 		"skills/repo-security-review:skills/repo-security-review"; do
 		src=$repo/${pair%%:*}
@@ -145,7 +145,7 @@ test_vm_installs_managed_files() {
 		"skills/card/scripts/review_drafts.py:.claude/skills/card/scripts/review_drafts.py" \
 		"skills/card/security-checklist.md:.claude/skills/card/security-checklist.md" \
 		"skills/audit/SKILL.md:.claude/skills/audit/SKILL.md" \
-		"skills/beta/SKILL.md:.claude/skills/beta/SKILL.md" \
+		"skills/vibe/SKILL.md:.claude/skills/vibe/SKILL.md" \
 		"skills/promote/SKILL.md:.claude/skills/promote/SKILL.md" \
 		"skills/repo-security-review/SKILL.md:.claude/skills/repo-security-review/SKILL.md" \
 		"skills/retro/SKILL.md:.claude/skills/retro/SKILL.md"; do
@@ -251,8 +251,8 @@ test_vm_instructions_copies_only_instructions() {
 	cp -a "$managed_dir" "$before"
 
 	source_copy "$src"
-	echo beta >>"$src/CLAUDE.md"
-	echo beta >>"$src/skills/card/SKILL.md"
+	echo vibe >>"$src/CLAUDE.md"
+	echo vibe >>"$src/skills/card/SKILL.md"
 	commit_all "$src"
 
 	MANAGED_DIR=$managed_dir "$repo/install.sh" vm-instructions "$src" >/dev/null ||
@@ -322,7 +322,7 @@ test_vm_instructions_from_non_git_copy_changes_nothing() {
 	vm_install "$managed_dir" "$vm_home"
 	cp -a "$managed_dir" "$before"
 	cp -r "$repo"/{CLAUDE.md,skills} "$src/"
-	echo beta >>"$src/CLAUDE.md"
+	echo vibe >>"$src/CLAUDE.md"
 
 	local code=0 err
 	err=$(GIT_CEILING_DIRECTORIES=$tmp_root/nogit MANAGED_DIR=$managed_dir \
@@ -377,8 +377,8 @@ test_desktop_instructions_links_the_commit() {
 	dotclaude_commit=$(cat "$claude_dir/dotclaude-commit")
 
 	source_copy "$src"
-	echo beta >>"$src/CLAUDE.md"
-	echo beta >>"$src/skills/card/SKILL.md"
+	echo vibe >>"$src/CLAUDE.md"
+	echo vibe >>"$src/skills/card/SKILL.md"
 	commit_all "$src"
 	sha=$(git -C "$src" rev-parse HEAD)
 	echo uncommitted >>"$src/CLAUDE.md"
@@ -412,7 +412,7 @@ test_desktop_restores_main_without_backups() {
 	local instructions_dir=$tmp_root/restore/share/instructions src=$tmp_root/restore/src sha
 	desktop_install
 	source_copy "$src"
-	echo beta >>"$src/CLAUDE.md"
+	echo vibe >>"$src/CLAUDE.md"
 	commit_all "$src"
 	sha=$(git -C "$src" rev-parse HEAD)
 	desktop_instructions "$instructions_dir" "$src" "$sha" >/dev/null ||
@@ -529,7 +529,7 @@ test_desktop_instructions_refuses_bad_commit() {
 	desktop_install
 	before=$(links_snapshot)
 
-	for commit in abc "$(printf 'A%.0s' {1..40})" origin/beta --output=x; do
+	for commit in abc "$(printf 'A%.0s' {1..40})" origin/vibe --output=x; do
 		code=0
 		err=$(desktop_instructions "$share/instructions" "$repo" "$commit" 2>&1 >/dev/null) || code=$?
 		[[ $code -eq 2 ]] || { fail "${FUNCNAME[0]}" "commit '$commit' exited $code, want 2"; return; }

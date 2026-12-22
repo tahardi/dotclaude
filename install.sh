@@ -9,7 +9,7 @@ cargo_home=${CARGO_CACHE_DIR:-$HOME/.cache/claude-cargo}
 vm_home=${VM_HOME:-/home/dev}
 instructions_dir=${INSTRUCTIONS_DIR:-$HOME/.local/share/dotclaude/instructions}
 backup_dir=$claude_dir/dotclaude-backup/$(date +%Y%m%d%H%M%S)
-skills=(audit beta card project promote refine repo-security-review retro)
+skills=(audit card project promote refine repo-security-review retro vibe)
 
 link() {
 	local src=$1 dst=$2

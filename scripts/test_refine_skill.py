@@ -1,4 +1,5 @@
 import os
+import re
 import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -37,6 +38,35 @@ class TestRefineSkill(unittest.TestCase):
 
         # then
         self.assertIn("With card keys, refine exactly those, whatever their labels.", find)
+
+    def test_skips_vibe_cards_unless_named(self):
+        # given
+        skill = read_skill()
+
+        # when
+        find = next(line for line in skill.splitlines() if line.startswith("1. **Find the cards.**"))
+
+        # then
+        self.assertIn("Never refine a card labeled `vibe` or `awaits-vibe` unless it is named in the arguments", find)
+
+    def test_offers_the_vibe_split(self):
+        # given
+        skill = read_skill()
+
+        # when
+        process = flat(skill.split("## Process")[1].split("## Template")[0])
+        spans = re.findall(r"`([^`]+)`", process)
+        creates = [span for span in spans if 'create PROJECT "Vibe: <summary>"' in span]
+        placeholders = [span for span in spans if "--add-labels awaits-vibe" in span]
+
+        # then
+        self.assertTrue(any("--labels vibe" in span and "--blocks KEY" in span for span in creates), creates)
+        self.assertTrue(placeholders)
+        self.assertIn("the epic and release settled for KEY in steps 3 to 5", process)
+        for span in placeholders:
+            with self.subTest(span):
+                self.assertNotIn("--points", span)
+                self.assertIn("--remove-labels needs-refinement", span)
 
     def test_direction_outranks_the_card(self):
         # given

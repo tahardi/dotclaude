@@ -33,11 +33,19 @@ Run this when there is no argument.
    on vibe until the next rebase. Run `jira.py get` on each card, and skip every commit whose full sha appears in a
    card's `**Vibe commits:**` section.
 3. **Group by feature.** Group the remaining commits by the feature they build. One group may span both repos. Give
-   each group a number, a plain-English name, and its commits as `<repo> <short sha> <subject>`.
+   each group a number, a plain-English name, and its commits as `<repo> <short sha> <subject>`. Then look for the
+   placeholder each group may fill: run
+   `python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py list MPL --label awaits-vibe`, and `jira.py get` each card it
+   lists. A placeholder matches a group when a card in its "Blocked by" has `Labels: vibe` and builds the same feature
+   as the group. `get` lists blockers without labels, so run `jira.py get` on each blocker to read them. That card is
+   the group's vibe card. A vibe card may block several cards, but only a blocked card labeled `awaits-vibe` is its
+   placeholder.
 4. **Ask Taylor.** In one message, list the groups and ask which to promote. Run
    `python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py versions MPL` and ask for the release and the epic, each with a
    recommendation. Each release is a Roadmap milestone, or `Dugnad`, the catch-all for bug fixes, maintenance and
-   small tweaks. Then wait.
+   small tweaks. Show each match from step 3 as `<placeholder key> <summary>` filled by group `<n>`, closing vibe card
+   `<vibe key>`, and ask Taylor to confirm it. A group is matched only when Taylor confirms the match; a confirmed
+   group keeps its placeholder's release and epic, so skip those questions for it. Then wait.
 5. **Write each card.** For each picked group, write a description that follows the Template and Rules in
    `${CLAUDE_SKILL_DIR}/../refine/SKILL.md`:
    - The Workflow makes a worktree from `origin/main`. When the group spans both repos, give each repo its own worktree
@@ -47,13 +55,21 @@ Run this when there is no argument.
    - Add one section after **Source:**: `**Vibe commits:**`, with one line per commit, oldest first:
      `- <repo> <full sha> <subject>`, where `<repo>` is `maple` or `dotclaude`.
    - Size the card in points as refine does.
+   - For a confirmed match, the description builds what the placeholder's summary and its vibe card's Goal say, since
+     the placeholder keeps that summary.
 6. **File each card.** Save the summary to `summary.txt` and the description to `description.md` in a new scratchpad
-   folder for that card. Run
+   folder for that card. For an unmatched group, run
    `python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py create MPL "$(cat <folder>/summary.txt)" --labels from-vibe --epic <epic> --points <n> --fix-version <release> < <folder>/description.md`
-   and note the key it prints. Then put all new cards in the active sprint with
+   and note the key it prints. For a confirmed match, fill the placeholder in place of `create`, keeping its summary,
+   release, and epic:
+   `python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py update <key> --description - --points <n> --add-labels from-vibe --remove-labels awaits-vibe < <folder>/description.md`,
+   where `<key>` is the placeholder. Then close its vibe card, which keeps its `vibe` label:
+   `python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py transition <vibe key> Done`. Last, put every new and filled
+   card in the active sprint with
    `python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py sprint-add MPL <key> [<key> ...]`, which also assigns each one
    to Taylor.
-7. **Report.** List each new key with its summary and the commits it covers.
+7. **Report.** List each new key with its summary and the commits it covers. Then list each placeholder that was
+   filled, with the commits it covers, and each vibe card that was closed.
 
 ## Rebase
 

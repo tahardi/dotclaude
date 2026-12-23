@@ -11,7 +11,7 @@ Implement the card named in the arguments, get it green locally and in CI, and l
 
 **Arguments:** `$ARGUMENTS`. The first word is the card key (`[A-Z]+-\d+`). If the second word is `force`, skip the blocker check. If the second word is `close`, skip the Workflow and run only "Close" below. If the second word is `review`, skip the Workflow and run only "Review Someone Else's PR" below.
 
-**Jira helper:** `python3 ${CLAUDE_SKILL_DIR}/scripts/jira.py` with `get KEY`, `transition KEY STATUS`, `comment KEY TEXT`, `assign KEY`, `mine KEY`, `strike-blockers KEY`, `open-siblings KEY`, `versions PROJECT`, `update KEY [--add-labels a,b] [--fix-version V]`, `test-card PROJECT SUMMARY` (Markdown description on stdin), or `create PROJECT SUMMARY [--epic KEY] [--labels a,b] [--points N] [--fix-version V] [--blocked-by K1,K2] [--blocks K3]` (description on stdin). `--fix-version` takes a release name, such as `02 Agents code in the VM`, or a unique prefix of one, such as `02`; a card split out of another one takes that card's release. It reads credentials from `~/.config/jira/env`. Never print or echo that file.
+**Jira helper:** `python3 ${CLAUDE_SKILL_DIR}/scripts/jira.py` with `get KEY`, `transition KEY STATUS`, `comment KEY TEXT`, `assign KEY`, `sprint-add PROJECT KEY`, `mine KEY`, `strike-blockers KEY`, `open-siblings KEY`, `versions PROJECT`, `update KEY [--add-labels a,b] [--fix-version V]`, `test-card PROJECT SUMMARY` (Markdown description on stdin), or `create PROJECT SUMMARY [--epic KEY] [--labels a,b] [--points N] [--fix-version V] [--blocked-by K1,K2] [--blocks K3]` (description on stdin). `--fix-version` takes a release name, such as `02 Agents code in the VM`, or a unique prefix of one, such as `02`; a card split out of another one takes that card's release. It reads credentials from `~/.config/jira/env-<project>`, the project key in lower case such as `env-ancr`, when that file exists, else from `~/.config/jira/env`. Never print or echo either file.
 When a comment, PR body, or reply holds finding, card, or PR text, use the Write tool to save it to a new scratchpad
 file first, never a heredoc, so that text never goes on the command line itself. Pass the file as `"$(cat <file>)"` to
 `jira.py`, as `--body-file <file>` to `gh pr` commands, and as `-F body=@<file>` to `gh api` for a reply in a thread.
@@ -62,9 +62,13 @@ not skip it.
    "`KEY` is a placeholder: finish its vibe card `<vibe key>` and run /promote to fill it in.", where `<vibe key>` is
    the card in its "Blocked by" labeled `vibe`; `get` lists blockers without labels, so run `jira.py get` on each to
    find it. Then stop. If the card is not `Done` and its labels include `vibe`, tell the user "`KEY` is a vibe card:
-   build it in a vibe session from Maple's Vibe page, not with /card.", and stop. Both stops come before "Owner
-   Check" changes anything, and `force` does not skip them. Then run "Owner Check" before anything else in this
-   step. If the card is `Done`, tell the user and stop. If the card is `In Review` and has an open PR (see "Finding a
+   build it in a vibe session from Maple's Vibe page, not with /card.", and stop. **Check the model:** a card may
+   have a `Model: <name>` line, such as `Model: sonnet`. Read it only when the environment variable `CARD_USE_MODEL` is
+   `1` (check with `printenv CARD_USE_MODEL`); otherwise ignore the line and never ask about it. When `CARD_USE_MODEL`
+   is `1` and the card's model is not the model running this session, tell the user "`KEY` asks for `<name>`: switch
+   with `/model <name>` and run `/card KEY` again.", and stop. These three stops come before "Owner Check" or any
+   other Jira, git, or GitHub change, and `force` does not skip them. Then run "Owner Check" before anything else in
+   this step. If the card is `Done`, tell the user and stop. If the card is `In Review` and has an open PR (see "Finding a
    card's PR"), skip to "Review Round". If the card is not `Done` and its PR is merged, run "Finishing a Merged Card"
    and stop. If the card is `In Progress` and has an open PR (an earlier run stopped before Finish), run Review Round
    steps 1 to 3 to handle new comments, but do not stop at the end of step 3. Then every check in `gh pr checks
@@ -73,7 +77,8 @@ not skip it.
 2. **Check blockers.** If any "Blocked by" card is not `Done` and `force` was not given, stop. Tell the user which blockers are open, and change nothing.
    Otherwise run `jira.py strike-blockers KEY` to strike through the finished blockers in the card's description.
 3. **Start.** Run `jira.py assign KEY` (it only ever takes an unassigned card, because Owner Check already
-   stopped on anyone else's), then `jira.py transition KEY "In Progress"`.
+   stopped on anyone else's), then `jira.py sprint-add <PROJECT> KEY`, where `<PROJECT>` is the key's prefix, such as
+   `ANCR` for `ANCR-47`, so the card is in the active sprint, then `jira.py transition KEY "In Progress"`.
 4. **Create the worktree.** Maple creates the worktree the card's Workflow section names before it starts the session.
    If that path already exists, skip the Workflow's `git worktree add` command. Otherwise run the Workflow's commands,
    adding `--no-track` to any `git worktree add -b`. If the sandbox refuses with `Read-only file system`, stop and give
@@ -537,6 +542,7 @@ above.
 ## Stop and Ask When
 
 - A blocker is open (step 2).
+- `CARD_USE_MODEL` is `1` and the card's `Model:` line names another model (step 1).
 - The card is labeled `awaits-vibe`: it is a placeholder that /promote fills in (step 1).
 - The card is not `Done` and is labeled `vibe`: it is built in a vibe session, not with /card (step 1).
 - The card contradicts itself or CLAUDE.md in a way the smallest-change rule cannot settle.

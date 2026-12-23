@@ -66,9 +66,25 @@ CADENCE_DAYS = 14
 ENV_PATH = "~/.config/jira/env"
 
 
-def load_env():
+def project_of(args):
+    for arg in args:
+        found = re.fullmatch(r"([A-Z][A-Z0-9]+)(?:-\d+)?", arg)
+        if found:
+            return found.group(1)
+    return None
+
+
+def env_path(project, folder="~/.config/jira"):
+    folder = os.path.expanduser(folder)
+    if project:
+        path = os.path.join(folder, f"env-{project.lower()}")
+        if os.path.exists(path):
+            return path
+    return os.path.join(folder, "env")
+
+
+def load_env(path):
     env = {}
-    path = os.path.expanduser(ENV_PATH)
     if not os.path.exists(path):
         return env
     with open(path) as f:
@@ -80,7 +96,13 @@ def load_env():
     return env
 
 
-ENV = load_env()
+def use_env(project):
+    global ENV_PATH, ENV
+    ENV_PATH = env_path(project)
+    ENV = load_env(ENV_PATH)
+
+
+ENV = {}
 
 
 def authorization():
@@ -537,6 +559,7 @@ def sprint_add(project, keys):
 
 def main():
     args = sys.argv[1:]
+    use_env(project_of(args))
     if len(args) == 3 and args[0] == "attach" and re.fullmatch(r"[A-Z][A-Z0-9]+-\d+", args[1]):
         attach(args[1], args[2])
         return

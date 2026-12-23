@@ -22,7 +22,7 @@ repo, writes code, or sets up a dev environment. Those are cards, because each p
 - `${CLAUDE_SKILL_DIR}/../card/scripts/jira.py` for `create-project`, `sprint-create`, `sprint-add`, and the rest.
 
 Use the scripts for every step they cover. Never do by hand what a script does. If a script is wrong, fix the
-script and say so. Never print `~/.config/jira/env`. Vault reads and writes go through the anchorhold MCP tools
+script and say so. Never print `~/.config/jira/env` or a project's `~/.config/jira/env-<project>`. Vault reads and writes go through the anchorhold MCP tools
 (`anchorhold_get_note`, `anchorhold_write_note`). Put working files in this session's scratchpad. In Markdown
 prose (spec, plan, cards), write each paragraph and list item on one line; never hard-wrap it. A note too large to
 send through `anchorhold_write_note` (a full plan) goes in with a command for the user to run:

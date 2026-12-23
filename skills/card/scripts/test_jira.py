@@ -127,6 +127,11 @@ class TestMine(unittest.TestCase):
 
 
 class TestListCards(unittest.TestCase):
+    def setUp(self):
+        patcher = mock.patch.object(jira, "use_env")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_list_cards_jql(self):
         # given
         cases = [
@@ -289,6 +294,18 @@ class TestEnvPath(unittest.TestCase):
             # then
             self.assertEqual(os.path.join(folder, "env-ancr"), got)
 
+    def test_default_file_without_project(self):
+        with tempfile.TemporaryDirectory() as folder:
+            # given
+            with open(os.path.join(folder, "env-ancr"), "w") as f:
+                f.write("JIRA_SITE=x\n")
+
+            # when
+            got = jira.env_path(None, folder)
+
+            # then
+            self.assertEqual(os.path.join(folder, "env"), got)
+
     def test_default_file_when_missing(self):
         with tempfile.TemporaryDirectory() as folder:
             # given
@@ -307,6 +324,9 @@ class TestEnvPath(unittest.TestCase):
             ("card key", ["get", "ANCR-47"], "ANCR"),
             ("project key", ["list", "MPL"], "MPL"),
             ("no project", ["get"], None),
+            ("first key wins", ["link", "ANCR-1", "MPL-2"], "ANCR"),
+            ("lower case is not a key", ["get", "a-1"], None),
+            ("one letter is not a project", ["list", "A"], None),
         ]
 
         for name, args, want in cases:
@@ -316,6 +336,36 @@ class TestEnvPath(unittest.TestCase):
 
                 # then
                 self.assertEqual(want, got)
+
+    def test_use_env_loads_the_chosen_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            # given
+            path = os.path.join(folder, "env-ancr")
+            with open(path, "w") as f:
+                f.write("JIRA_SITE=https://example.test\n")
+
+            with mock.patch.object(jira, "env_path", return_value=path) as env_path:
+                with mock.patch.object(jira, "ENV_PATH", "unset"), mock.patch.object(jira, "ENV", {}):
+                    # when
+                    jira.use_env("ANCR")
+
+                    # then
+                    env_path.assert_called_once_with("ANCR")
+                    self.assertEqual(path, jira.ENV_PATH)
+                    self.assertEqual({"JIRA_SITE": "https://example.test"}, jira.ENV)
+
+    def test_main_uses_the_project_from_args(self):
+        # given
+        argv = ["jira.py", "get", "ANCR-47"]
+
+        with mock.patch.object(jira, "use_env") as use_env, mock.patch.object(jira, "get") as get:
+            with mock.patch.object(jira.sys, "argv", argv):
+                # when
+                jira.main()
+
+        # then
+        use_env.assert_called_once_with("ANCR")
+        get.assert_called_once_with("ANCR-47")
 
     def test_missing_settings_name_the_file(self):
         # given

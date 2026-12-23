@@ -67,8 +67,8 @@ not skip it.
    `1` (check with `printenv CARD_USE_MODEL`); otherwise ignore the line and never ask about it. When `CARD_USE_MODEL`
    is `1` and the card's model is not the model running this session, tell the user "`KEY` asks for `<name>`: switch
    with `/model <name>` and run `/card KEY` again.", and stop. These three stops come before "Owner Check" or any
-   other Jira, git, or GitHub change, and `force` does not skip them. Then run "Owner Check" before anything else in this
-   step. If the card is `Done`, tell the user and stop. If the card is `In Review` and has an open PR (see "Finding a
+   other Jira, git, or GitHub change, and `force` does not skip them. Then run "Owner Check" before anything else in
+   this step. If the card is `Done`, tell the user and stop. If the card is `In Review` and has an open PR (see "Finding a
    card's PR"), skip to "Review Round". If the card is not `Done` and its PR is merged, run "Finishing a Merged Card"
    and stop. If the card is `In Progress` and has an open PR (an earlier run stopped before Finish), run Review Round
    steps 1 to 3 to handle new comments, but do not stop at the end of step 3. Then every check in `gh pr checks

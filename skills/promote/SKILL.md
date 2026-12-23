@@ -11,7 +11,7 @@ Vibe work reaches a release only as a reviewed card. `/promote` turns vibe-only 
 active sprint. `/promote rebase` moves vibe onto the new main once those cards merge, without the promoted commits.
 
 **Jira helper:** `python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py`. It reads credentials from
-`~/.config/jira/env`. Never print or echo that file.
+`~/.config/jira/env-<project>` when that file exists, else `~/.config/jira/env`. Never print or echo either file.
 
 **Repos:** the desktop clones `~/Documents/code/maple` and `~/Documents/code/dotclaude`. File every card in Jira
 project `MPL`, because dotclaude cards live there too.

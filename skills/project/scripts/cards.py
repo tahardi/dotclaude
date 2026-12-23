@@ -244,6 +244,7 @@ def apply(manifest_path):
 
     manifest, plan, rows = check(manifest_path)
     project = manifest["project"]
+    jira.use_env(project)
     state_path = os.path.expanduser(manifest_path) + ".state.json"
     state = json.loads(load(state_path)) if os.path.exists(state_path) else {}
 

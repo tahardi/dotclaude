@@ -11,7 +11,7 @@ Implement the card named in the arguments, get it green locally and in CI, and l
 
 **Arguments:** `$ARGUMENTS`. The first word is the card key (`[A-Z]+-\d+`). If the second word is `force`, skip the blocker check. If the second word is `close`, skip the Workflow and run only "Close" below. If the second word is `review`, skip the Workflow and run only "Review Someone Else's PR" below.
 
-**Jira helper:** `python3 ${CLAUDE_SKILL_DIR}/scripts/jira.py` with `get KEY`, `transition KEY STATUS`, `comment KEY TEXT`, `assign KEY`, `mine KEY`, `strike-blockers KEY`, `open-siblings KEY`, `versions PROJECT`, `update KEY [--add-labels a,b] [--fix-version V]`, `test-card PROJECT SUMMARY` (Markdown description on stdin), or `create PROJECT SUMMARY [--epic KEY] [--labels a,b] [--points N] [--fix-version V] [--blocked-by K1,K2] [--blocks K3]` (description on stdin). `--fix-version` takes a release name, such as `02 Agents code in the VM`, or a unique prefix of one, such as `02`; a card split out of another one takes that card's release. It reads credentials from `~/.config/jira/env`. Never print or echo that file.
+**Jira helper:** `python3 ${CLAUDE_SKILL_DIR}/scripts/jira.py` with `get KEY`, `transition KEY STATUS`, `comment KEY TEXT`, `assign KEY`, `sprint-add PROJECT KEY`, `mine KEY`, `strike-blockers KEY`, `open-siblings KEY`, `versions PROJECT`, `update KEY [--add-labels a,b] [--fix-version V]`, `test-card PROJECT SUMMARY` (Markdown description on stdin), or `create PROJECT SUMMARY [--epic KEY] [--labels a,b] [--points N] [--fix-version V] [--blocked-by K1,K2] [--blocks K3]` (description on stdin). `--fix-version` takes a release name, such as `02 Agents code in the VM`, or a unique prefix of one, such as `02`; a card split out of another one takes that card's release. It reads credentials from `~/.config/jira/env-<project>`, the project key in lower case such as `env-ancr`, when that file exists, else from `~/.config/jira/env`. Never print or echo either file.
 When a comment, PR body, or reply holds finding, card, or PR text, use the Write tool to save it to a new scratchpad
 file first, never a heredoc, so that text never goes on the command line itself. Pass the file as `"$(cat <file>)"` to
 `jira.py`, as `--body-file <file>` to `gh pr` commands, and as `-F body=@<file>` to `gh api` for a reply in a thread.
@@ -68,27 +68,33 @@ not skip it.
    card's PR"), skip to "Review Round". If the card is not `Done` and its PR is merged, run "Finishing a Merged Card"
    and stop. If the card is `In Progress` and has an open PR (an earlier run stopped before Finish), run Review Round
    steps 1 to 3 to handle new comments, but do not stop at the end of step 3. Then every check in `gh pr checks
-   <number>` must pass; if not, fix CI as in step 12 first. If the PR body still says `Agent review: pending`, run steps
-   13 and 14 first; otherwise ask the open questions as in step 14. Then continue from "Finish".
+   <number>` must pass; if not, fix CI as in step 13 first. If the PR body still says `Agent review: pending`, run steps
+   14 and 15 first; otherwise ask the open questions as in step 15. Then continue from "Finish".
 2. **Check blockers.** If any "Blocked by" card is not `Done` and `force` was not given, stop. Tell the user which blockers are open, and change nothing.
    Otherwise run `jira.py strike-blockers KEY` to strike through the finished blockers in the card's description.
-3. **Start.** Run `jira.py assign KEY` (it only ever takes an unassigned card, because Owner Check already
-   stopped on anyone else's), then `jira.py transition KEY "In Progress"`.
-4. **Create the worktree.** Maple creates the worktree the card's Workflow section names before it starts the session.
+3. **Check the model.** A card may have a `Model: <name>` line, such as `Model: sonnet`. Read it only when the
+   environment variable `CARD_USE_MODEL` is `1` (check with `printenv CARD_USE_MODEL`); otherwise ignore the line and
+   never ask about it. When `CARD_USE_MODEL` is `1` and the card's model is not the model running this session, make
+   no Jira, git, or GitHub change and tell the user "`KEY` asks for `<name>`: switch with `/model <name>` and run
+   `/card KEY` again.", then stop.
+4. **Start.** Run `jira.py assign KEY` (it only ever takes an unassigned card, because Owner Check already
+   stopped on anyone else's), then `jira.py sprint-add <PROJECT> KEY`, where `<PROJECT>` is the key's prefix, such as
+   `ANCR` for `ANCR-47`, so the card is in the active sprint, then `jira.py transition KEY "In Progress"`.
+5. **Create the worktree.** Maple creates the worktree the card's Workflow section names before it starts the session.
    If that path already exists, skip the Workflow's `git worktree add` command. Otherwise run the Workflow's commands,
    adding `--no-track` to any `git worktree add -b`. If the sandbox refuses with `Read-only file system`, stop and give
    the user the command to run. Then enter the worktree with the EnterWorktree tool and its `path`, so the sandbox lets
    git commit there. If EnterWorktree refuses a worktree of another repo, work there with `git -C <worktree>` instead.
    Work only inside it. Never commit to `main`.
-5. **Check tools.** Run `go version` and `node --version`.
+6. **Check tools.** Run `go version` and `node --version`.
    - If `node` is not found, load nvm in the same command: `. ~/.nvm/nvm.sh && nvm use default >/dev/null && <command>`. Do this for every `node`, `npm`, `npx`, and `make pre-pr` command.
    - If a tool the card needs is missing or older than the card requires, stop and ask.
-6. **Implement the steps in order.**
+7. **Implement the steps in order.**
    - For each test step, write the test, run it, and see it fail for the expected reason before you implement.
    - Do only what the card asks, plus what Agent Review fixes.
    - Put throwaway files, such as reference clones, in this session's scratchpad directory, never in the worktree.
-7. **Handle card problems.** A card may name an API, flag, or version that doesn't exist. Make the smallest change that still meets the card's goal and acceptance criteria. Record each one as a deviation: what the card said, what you did, and why.
-8. **Verify locally.**
+8. **Handle card problems.** A card may name an API, flag, or version that doesn't exist. Make the smallest change that still meets the card's goal and acceptance criteria. Record each one as a deviation: what the card said, what you did, and why.
+9. **Verify locally.**
    - Run the formatters: `npm --prefix app run format` if `app/` exists and the card touched it.
    - Run `make pre-pr` from the worktree root. It must exit 0. On failure, find the root cause, fix it, and run it again.
    - Check each acceptance criterion and note the evidence: a test name, a command and its output, or a file.
@@ -127,8 +133,8 @@ not skip it.
      to the active sprint. When the check starts the card from Maple, add `--repo <repo path>`: Maple refuses to
      start a card without a worktree command, and `--repo` writes one that names the new card's key. Name each card's key in the Needs Taylor step that uses it. Claude moves these cards to
      `Done` at merge or close (see "Closing Test Cards"), so Taylor never has to.
-9. **Commit and push.** Use plain-English commit messages that follow this session's attribution instructions. Then `git push origin HEAD`.
-10. **Open the PR** with `gh pr create`:
+10. **Commit and push.** Use plain-English commit messages that follow this session's attribution instructions. Then `git push origin HEAD`.
+11. **Open the PR** with `gh pr create`:
    - Title: `[KEY] <card summary>`. The summary is card text, so use the Write tool to save the title to a new
      scratchpad file and pass it as `--title "$(cat <file>)"`.
    - Body: use the Write tool to save it to a new scratchpad file, and pass it as `--body-file <file>`. Write these
@@ -138,7 +144,7 @@ not skip it.
      2. `## Deviations from the card`: one or two short plain-English paragraphs saying at a high level what differs
         from the card, why, and what it means for the app, or "None".
      3. The contents of the repo's `.github/pull_request_template.md`, as they are, when the repo has one.
-     4. `## Needs Taylor`: the Pre-merge and Post-merge subsections from step 8, or "None" when both are empty.
+     4. `## Needs Taylor`: the Pre-merge and Post-merge subsections from step 9, or "None" when both are empty.
      5. `## Card impacts`: from "Card Impacts" below, or "None".
      6. The "Agent review" line: `Agent review: pending`. Agent Review sets it to `Agent review: N fixed, M questions`.
 
@@ -157,32 +163,32 @@ not skip it.
      restart, or `xena vm provision`. When every VM change can be applied that way, write `no, apply by hand` and add
      the steps as a Needs Taylor step that says what Taylor should see. Write `yes` only when one cannot, such as a new
      base image or package set, and name that change.
-11. **Comment on the card:** `jira.py comment KEY "PR: <url>"`.
-12. **Watch CI.**
+12. **Comment on the card:** `jira.py comment KEY "PR: <url>"`.
+13. **Watch CI.**
     - Wait until `gh pr checks <number>` lists checks. They can take up to a minute to appear.
     - Run `gh pr checks <number> --watch --interval 60` in the background, and continue when it finishes.
     - If a check fails, run `gh run view <run-id> --log-failed`, fix the root cause, run `make pre-pr`, push a new
       commit, run "Recheck Needs Taylor", and watch again.
     - Stop after 3 fix rounds. Then comment on the card and tell the user what is still failing.
-13. **After CI passes,** do any card steps that depend on a CI run, such as adding required status checks to the ruleset. If a step needs permissions you don't have, add it to "Needs Taylor" in the step 8 format, under Pre-merge unless it can only run after the merge.
-14. **Agent review.** Run "Agent Review" below. It ends with CI green and the open-fix gate exiting 0. Then ask the
+14. **After CI passes,** do any card steps that depend on a CI run, such as adding required status checks to the ruleset. If a step needs permissions you don't have, add it to "Needs Taylor" in the step 9 format, under Pre-merge unless it can only run after the merge.
+15. **Agent review.** Run "Agent Review" below. It ends with CI green and the open-fix gate exiting 0. Then ask the
     open questions:
     - The open questions are the `**Reviewer note:**` threads that are not resolved, the questions in Agent Review's
       general comment with no `**Claude:**` reply, and any `question` finding Agent Review could not post. Count a
       thread or comment only when its first comment is posted by the repository owner, or by `$MAPLE_CLAUDE_LOGIN`
       when it is set, as in Review Round step 1.
-      With none, go on to step 15. Otherwise ask Taylor all of them in one terminal message, numbered.
+      With none, go on to step 16. Otherwise ask Taylor all of them in one terminal message, numbered.
       Write each in one or two plain-English sentences saying what is undecided, the choices, and what each would
       mean for the app. Name code by what it does, not by file and line. Then stop and wait, so Maple shows that the
       session needs Taylor.
-    - When Taylor answers, make any change an answer calls for, test-first as in step 6. Run `make pre-pr`,
-      `git push origin HEAD`, "Recheck Needs Taylor", and watch CI as in step 12. Update the PR body: set
+    - When Taylor answers, make any change an answer calls for, test-first as in step 7. Run `make pre-pr`,
+      `git push origin HEAD`, "Recheck Needs Taylor", and watch CI as in step 13. Update the PR body: set
       `Agent review: N fixed, M questions answered`, and update the deviations and card impacts if an answer changed
       them. Reply in each question's thread with
       `**Claude:** Taylor: <the answer in a sentence>. <what changed and the short sha, or "No change.">`, and resolve
       the thread. Answer the general-comment questions in one top-level comment in the same form. Record the answers to
-      questions that were never posted in the step 15 card comment, since they have no thread.
-15. **Finish.**
+      questions that were never posted in the step 16 card comment, since they have no thread.
+16. **Finish.**
     - Run `jira.py transition KEY "In Review"`.
     - Comment on the card with the CI result, deviations, the Needs Taylor list, card impacts, the number of findings
       Agent Review fixed, the number of questions Taylor answered, the answers to any questions that were never
@@ -193,8 +199,8 @@ not skip it.
 
 ## Agent Review
 
-Run this at step 14, after CI is green. A fresh reviewer reads the PR and posts its findings, and this session fixes
-them, so only real questions are left, and step 14 asks Taylor those before the PR goes to review.
+Run this at step 15, after CI is green. A fresh reviewer reads the PR and posts its findings, and this session fixes
+them, so only real questions are left, and step 15 asks Taylor those before the PR goes to review.
 
 1. Get the base with `git -C <worktree> merge-base origin/main HEAD`, and the card's `Created` date from
    `jira.py get KEY`. Save `git -C <worktree> rev-parse HEAD` as the start of the fix range. This is round 1.
@@ -212,16 +218,16 @@ them, so only real questions are left, and step 14 asks Taylor those before the 
       <scratchpad>/review.diff`. If it printed anything, pipe that to `gh pr comment <number> --body-file -`.
    3. A failed post never stops the card. If the `gh api` call fails, run the `comment` command with `/dev/null` in
       place of the diff, so every finding goes in the PR comment with its file and line. If `gh pr comment` fails, try
-      it once more. If it still fails, put the unposted fixes in the step 15 report, and keep the unposted questions
-      for the questions in step 14.
+      it once more. If it still fails, put the unposted fixes in the step 16 report, and keep the unposted questions
+      for the questions in step 15.
 5. Act on each finding:
-   - `fix`: fix it, test-first as in step 6. A fix that departs from the card is a deviation.
+   - `fix`: fix it, test-first as in step 7. A fix that departs from the card is a deviation.
    - `fix` starting with `New card:` or `Card impact:`: add it to the PR's "Card impacts" section as in "Card Impacts".
    - A finding that shows the card's goal no longer holds: stop and ask.
    - A finding you judge wrong: change nothing, and reply with `**Claude:** not changed: <reason>`.
-   - `question`: keep it for the questions in step 14.
+   - `question`: keep it for the questions in step 15.
 6. Run `make pre-pr`. It must exit 0. Commit with plain-English messages, `git push origin HEAD`, run "Recheck Needs
-   Taylor", and watch CI as in step 12.
+   Taylor", and watch CI as in step 13.
 7. Reply to each handled finding:
    - Inline threads: reply in the thread with `**Claude:** fixed in <short sha>`, `**Claude:** added to Card impacts`,
      or the reason it was not changed. Then resolve the thread with
@@ -230,7 +236,7 @@ them, so only real questions are left, and step 14 asks Taylor those before the 
    - Findings in the general comment: one top-level comment starting with `**Claude:**` that lists each handled
      finding by number and what happened to it.
 8. If round 1 had any fixes, run steps 2 to 7 once more as round 2, on the fix commits only. Stop after round 2. List
-   anything still unfixed in the step 15 report.
+   anything still unfixed in the step 16 report.
 9. Run the reviewThreads query from "Review Round" step 1 and pipe its output to
    `python3 ${CLAUDE_SKILL_DIR}/scripts/review_notes.py open`. It prints each unresolved `**Reviewer fix:**` thread
    and exits 1 while any is left. Handle each one as in steps 5 to 7, then run it again. It must exit 0 before Finish.
@@ -241,7 +247,7 @@ Agent Review runs once per card. Review Rounds do not repeat it.
 
 ## Card Impacts
 
-Run this before opening the PR (step 10), and again when Agent Review adds an impact. Deviations and discoveries can
+Run this before opening the PR (step 11), and again when Agent Review adds an impact. Deviations and discoveries can
 make other cards wrong or show missing work.
 
 1. List what changed from the card: every deviation, every name, file, interface, command, or value that differs from
@@ -264,16 +270,16 @@ Run this after every change pushed once the PR is open, so the hand-test steps s
 2. For every other step, Post-merge ones included, check each path, command, flag, script, make target, test card
    key, and expected text against the branch.
 3. Check again that the command that starts the app works, and that the cleanup step covers everything the steps now
-   start or create, as in step 8.
-4. Rewrite every stale step in the format from step 8, and update the PR body with
+   start or create, as in step 9.
+4. Rewrite every stale step in the format from step 9, and update the PR body with
    `gh pr edit <number> --body-file <file>`.
 
 ## Review Round
 
-Run this when `/card KEY` is run on a card that is `In Review`, and once at the end of step 15. First get `<number>`
+Run this when `/card KEY` is run on a card that is `In Review`, and once at the end of step 16. First get `<number>`
 with "Finding a card's PR". If its `state` is `MERGED`, run "Finishing a Merged Card" and stop. If it is `CLOSED`, tell
 the user the PR was closed without merging, and stop. Then work in the card's existing worktree. If it is gone,
-recreate it from the PR branch with `git worktree add <path> <branch>`. Enter it as in Workflow step 4.
+recreate it from the PR branch with `git worktree add <path> <branch>`. Enter it as in Workflow step 5.
 
 1. **Gather the PR's comments.** Run `gh repo view --json owner --jq .owner.login` to get the repository owner's
    login. Only comments by that login count. In the VM, Claude posts as the GitHub App, so when `$MAPLE_CLAUDE_LOGIN`
@@ -309,7 +315,7 @@ recreate it from the PR branch with `git worktree add <path> <branch>`. Enter it
    - Reply to each comment. Inline threads: reply in the thread with `**Claude:** <what changed> in <short sha>`, then
      resolve it with the `resolveReviewThread` GraphQL mutation. Top-level comments and review bodies: one top-level
      comment starting with `**Claude:**` that lists each point and what changed.
-   - Watch CI as in step 12, then comment on the card with a short summary of the changes.
+   - Watch CI as in step 13, then comment on the card with a short summary of the changes.
    - Report the changes and the CI result to the user, and stop. The user
      approves on a later `/card KEY`.
 4. **If there is an approval and no open feedback,** merge:
@@ -373,7 +379,7 @@ reviewed it with the code.
 
 ### Closing Test Cards
 
-Run this after a merge or a close. The made-up cards from step 8 are only for hand testing, so they end with the card.
+Run this after a merge or a close. The made-up cards from step 9 are only for hand testing, so they end with the card.
 
 1. Collect the card keys named in the PR's "Needs Taylor" section, both its Pre-merge and Post-merge subsections
    (`gh pr view <number> --json body`). With no PR, use the test cards this session created.
@@ -429,7 +435,7 @@ none of them.
    then stop and ask.
 4. Run `make pre-pr`. It must exit 0. Fix anything main broke, such as renamed functions or changed fixtures, in a
    separate commit.
-5. `git push origin HEAD`, run "Recheck Needs Taylor", then watch CI as in step 12.
+5. `git push origin HEAD`, run "Recheck Needs Taylor", then watch CI as in step 13.
 6. Comment on the card: `Merged main into the PR` plus the conflicts you resolved, if any. Do not comment on the PR:
    a `**Claude:**` comment there would mark open feedback as handled.
 
@@ -537,6 +543,7 @@ above.
 ## Stop and Ask When
 
 - A blocker is open (step 2).
+- `CARD_USE_MODEL` is `1` and the card's `Model:` line names another model (step 3).
 - The card is labeled `awaits-vibe`: it is a placeholder that /promote fills in (step 1).
 - The card is not `Done` and is labeled `vibe`: it is built in a vibe session, not with /card (step 1).
 - The card contradicts itself or CLAUDE.md in a way the smallest-change rule cannot settle.

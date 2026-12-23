@@ -1,5 +1,7 @@
 import contextlib
 import io
+import os
+import tempfile
 import unittest
 import urllib.parse
 from unittest import mock
@@ -271,6 +273,61 @@ class TestTestCard(unittest.TestCase):
         text = str(puts[0])
         self.assertIn("Check the dot.", text)
         self.assertIn("maple-mpl-9-test-card", text)
+
+
+class TestEnvPath(unittest.TestCase):
+    def test_project_file_when_present(self):
+        with tempfile.TemporaryDirectory() as folder:
+            # given
+            for name in ("env-ancr", "env"):
+                with open(os.path.join(folder, name), "w") as f:
+                    f.write("JIRA_SITE=x\n")
+
+            # when
+            got = jira.env_path("ANCR", folder)
+
+            # then
+            self.assertEqual(os.path.join(folder, "env-ancr"), got)
+
+    def test_default_file_when_missing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            # given
+            with open(os.path.join(folder, "env"), "w") as f:
+                f.write("JIRA_SITE=x\n")
+
+            # when
+            got = jira.env_path("ANCR", folder)
+
+            # then
+            self.assertEqual(os.path.join(folder, "env"), got)
+
+    def test_project_from_args(self):
+        # given
+        cases = [
+            ("card key", ["get", "ANCR-47"], "ANCR"),
+            ("project key", ["list", "MPL"], "MPL"),
+            ("no project", ["get"], None),
+        ]
+
+        for name, args, want in cases:
+            with self.subTest(name):
+                # when
+                got = jira.project_of(args)
+
+                # then
+                self.assertEqual(want, got)
+
+    def test_missing_settings_name_the_file(self):
+        # given
+        path = "/tmp/jira-env-test/env-ancr"
+
+        with mock.patch.object(jira, "ENV_PATH", path), mock.patch.object(jira, "ENV", {}):
+            # when
+            with self.assertRaises(SystemExit) as raised:
+                jira.authorization()
+
+        # then
+        self.assertTrue(str(raised.exception.code).startswith(f"reading {path}: missing JIRA_SITE"))
 
 
 if __name__ == "__main__":

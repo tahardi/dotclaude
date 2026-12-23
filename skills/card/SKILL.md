@@ -58,7 +58,12 @@ not skip it.
 
 ## Workflow
 
-1. **Read the card.** Run `jira.py get KEY` and read all of it. Then run "Owner Check" before anything else in this
+1. **Read the card.** Run `jira.py get KEY` and read all of it. If its labels include `awaits-vibe`, tell the user
+   "`KEY` is a placeholder: finish its vibe card `<vibe key>` and run /promote to fill it in.", where `<vibe key>` is
+   the card in its "Blocked by" labeled `vibe`; `get` lists blockers without labels, so run `jira.py get` on each to
+   find it. Then stop. If the card is not `Done` and its labels include `vibe`, tell the user "`KEY` is a vibe card:
+   build it in a vibe session from Maple's Vibe page, not with /card.", and stop. Both stops come before "Owner
+   Check" changes anything, and `force` does not skip them. Then run "Owner Check" before anything else in this
    step. If the card is `Done`, tell the user and stop. If the card is `In Review` and has an open PR (see "Finding a
    card's PR"), skip to "Review Round". If the card is not `Done` and its PR is merged, run "Finishing a Merged Card"
    and stop. If the card is `In Progress` and has an open PR (an earlier run stopped before Finish), run Review Round
@@ -532,6 +537,8 @@ above.
 ## Stop and Ask When
 
 - A blocker is open (step 2).
+- The card is labeled `awaits-vibe`: it is a placeholder that /promote fills in (step 1).
+- The card is not `Done` and is labeled `vibe`: it is built in a vibe session, not with /card (step 1).
 - The card contradicts itself or CLAUDE.md in a way the smallest-change rule cannot settle.
 - A command needs `sudo`, an interactive login, or a secret you don't have.
 - CI is still failing after 3 fix rounds.

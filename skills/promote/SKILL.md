@@ -62,7 +62,7 @@ Run this when there is no argument.
    `python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py create MPL "$(cat <folder>/summary.txt)" --labels from-vibe --epic <epic> --points <n> --fix-version <release> < <folder>/description.md`
    and note the key it prints. For a confirmed match, fill the placeholder in place of `create`, keeping its summary,
    release, and epic:
-   `python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py update <key> --description - --points <n> --add-labels from-vibe --remove-labels awaits-vibe < <folder>/description.md`,
+   `python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py update <key> --description - --points <n> --add-labels from-vibe --remove-labels awaits-vibe,needs-refinement < <folder>/description.md`,
    where `<key>` is the placeholder. Then close its vibe card, which keeps its `vibe` label:
    `python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py transition <vibe key> Done`. Last, put every new and filled
    card in the active sprint with

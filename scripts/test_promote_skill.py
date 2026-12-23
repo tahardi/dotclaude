@@ -146,6 +146,21 @@ class TestPromoteSkill(unittest.TestCase):
         self.assertIn("python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py transition <vibe key> Done", commands)
         self.assertIn("Taylor confirms", " ".join(promote.split()))
 
+    def test_filled_placeholder_drops_needs_refinement(self):
+        # given
+        promote = read_skill().split("## Promote")[1].split("## Rebase")[0]
+
+        # when
+        update = next(
+            span
+            for span in command_spans(promote)
+            if span.startswith("python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py update <key>")
+            and "--add-labels from-vibe" in span
+        )
+
+        # then
+        self.assertIn("--remove-labels awaits-vibe,needs-refinement", update)
+
     def test_filled_placeholder_keeps_its_release_and_joins_the_sprint(self):
         # given
         promote = read_skill().split("## Promote")[1].split("## Rebase")[0]

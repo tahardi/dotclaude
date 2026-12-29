@@ -162,7 +162,7 @@ def get(key):
             continue
         author = a.get("author") or {}
         if author.get("accountId") != me:
-            untrusted.append(f"{a['filename']}, attached by {author.get('displayName', 'unknown')}")
+            untrusted.append(f"{one_line(a['filename'])}, attached by {one_line(author.get('displayName', 'unknown'))}")
             continue
         print()
         print(f"## Full card ({a['filename']})")
@@ -180,7 +180,7 @@ def get(key):
             amendments.append(text)
         else:
             quoted = "\n".join(f"> {line}" for line in text.split("\n"))
-            untrusted.append(f"From {author.get('displayName', 'unknown')}:\n{quoted}")
+            untrusted.append(f"From {one_line(author.get('displayName', 'unknown'))}:\n{quoted}")
     if amendments:
         print()
         print("## Amendments")
@@ -198,6 +198,10 @@ def get(key):
         for u in untrusted:
             print()
             print(u)
+
+
+def one_line(text):
+    return " ".join(text.split())
 
 
 def fetch(url):

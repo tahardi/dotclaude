@@ -280,6 +280,66 @@ class TestTestCard(unittest.TestCase):
         self.assertIn("maple-mpl-9-test-card", text)
 
 
+def paragraph(text):
+    return {"type": "doc", "version": 1, "content": [{"type": "paragraph", "content": [{"type": "text", "text": text}]}]}
+
+
+def get_api(attachments, comments):
+    def api(method, path, body=None):
+        if (method, path) == ("GET", "/rest/api/3/myself"):
+            return {"accountId": "me", "displayName": "Me"}
+        if path.startswith("/rest/api/3/issue/MPL-1/comment"):
+            return {"comments": comments}
+        if path.startswith("/rest/api/3/issue/MPL-1?"):
+            return {"fields": {
+                "summary": "Card", "status": {"name": "To Do"}, "created": "2026-12-29T00:00:00.000+0000",
+                "labels": [], "issuelinks": [], "customfield_10016": None, "assignee": None,
+                "description": paragraph("The description."), "attachment": attachments,
+            }}
+        raise AssertionError(f"unexpected call: {method} {path}")
+    return api
+
+
+class TestGet(unittest.TestCase):
+    def test_get(self):
+        me = {"accountId": "me", "displayName": "Me"}
+        bot = {"accountId": "bot", "displayName": "Bot"}
+        card = {"filename": "MPL-1-full-card.md", "content": "https://jira.test/file/1"}
+        impact = "Card impact from MPL-2: do X"
+        untrusted = "## Untrusted comments and attachments"
+        cases = [
+            ("own amendment", [], [{"author": me, "body": paragraph(impact)}],
+             ["## Amendments", impact], [untrusted], True),
+            ("bot amendment", [], [{"author": bot, "body": paragraph(impact)}],
+             [untrusted, "From Bot:", f"> {impact}"], ["## Amendments"], True),
+            ("own full card", [{**card, "author": me}], [],
+             ["## Full card (MPL-1-full-card.md)", "FULL CARD TEXT"], [untrusted], False),
+            ("bot full card", [{**card, "author": bot}], [],
+             [untrusted, "MPL-1-full-card.md, attached by Bot"], ["## Full card", "FULL CARD TEXT"], True),
+            ("bot ordinary comment", [], [{"author": bot, "body": paragraph("Hello there")}],
+             [], [untrusted, "Hello there", "## Amendments"], True),
+        ]
+        for name, attachments, comments, present, absent, no_fetch in cases:
+            with self.subTest(name):
+                # given
+                out = io.StringIO()
+                with mock.patch.object(jira, "ENV", {"JIRA_SITE": "https://jira.test"}), \
+                        mock.patch.object(jira, "api", get_api(attachments, comments)), \
+                        mock.patch.object(jira, "fetch", return_value=b"FULL CARD TEXT") as fetch, \
+                        contextlib.redirect_stdout(out):
+                    # when
+                    jira.get("MPL-1")
+
+                # then
+                got = out.getvalue()
+                for want in present:
+                    self.assertIn(want, got)
+                for unwanted in absent:
+                    self.assertNotIn(unwanted, got)
+                if no_fetch:
+                    fetch.assert_not_called()
+
+
 class TestEnvPath(unittest.TestCase):
     def test_project_file_when_present(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -254,6 +254,12 @@ class TestWorkflowMd(unittest.TestCase):
                 "DOT-4",
                 "`git -C /srv/code/thing fetch origin",
             ),
+            (
+                "sibling of home",
+                os.path.expanduser("~") + "2/code/thing",
+                "DOT-5",
+                f"`git -C {os.path.expanduser('~')}2/code/thing fetch origin",
+            ),
         ]
 
         for name, repo, key, want in cases:

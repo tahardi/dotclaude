@@ -310,7 +310,11 @@ def create(project, summary, opts):
 
 
 def workflow_md(repo, key):
-    repo = repo.rstrip("/")
+    repo = os.path.abspath(os.path.expanduser(repo))
+    home = os.path.expanduser("~")
+    if repo.startswith(home + os.sep):
+        repo = "~" + repo[len(home):]
+
     name = f"{os.path.basename(repo)}-{key.lower()}-test-card"
     branch = f"{key.lower()}-test-card"
     return (

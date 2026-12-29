@@ -235,10 +235,24 @@ class TestWorkflowMd(unittest.TestCase):
                 "~/Documents/code/wts/maple-mpl-617-test-card -b mpl-617-test-card --no-track origin/main`",
             ),
             (
+                "absolute path under home",
+                os.path.join(os.path.expanduser("~"), "Documents/code/xena"),
+                "XENA-9",
+                "`git -C ~/Documents/code/xena fetch origin && git -C ~/Documents/code/xena worktree add "
+                "~/Documents/code/wts/xena-xena-9-test-card -b xena-9-test-card --no-track origin/main`",
+            ),
+            (
                 "trailing slash",
-                "/home/bear/Documents/code/dotclaude/",
+                os.path.join(os.path.expanduser("~"), "Documents/code/dotclaude/"),
                 "DOT-3",
-                "worktree add ~/Documents/code/wts/dotclaude-dot-3-test-card -b dot-3-test-card --no-track",
+                "`git -C ~/Documents/code/dotclaude fetch origin && git -C ~/Documents/code/dotclaude worktree add "
+                "~/Documents/code/wts/dotclaude-dot-3-test-card -b dot-3-test-card --no-track",
+            ),
+            (
+                "path outside home",
+                "/srv/code/thing",
+                "DOT-4",
+                "`git -C /srv/code/thing fetch origin",
             ),
         ]
 

@@ -162,7 +162,8 @@ def get(key):
             continue
         author = a.get("author") or {}
         if author.get("accountId") != me:
-            untrusted.append(f"{one_line(a['filename'])}, attached by {one_line(author.get('displayName', 'unknown'))}")
+            name = one_line(author.get("displayName") or "unknown")
+            untrusted.append(f"> {one_line(a['filename'])}, attached by {name}")
             continue
         print()
         print(f"## Full card ({a['filename']})")
@@ -180,7 +181,7 @@ def get(key):
             amendments.append(text)
         else:
             quoted = "\n".join(f"> {line}" for line in text.split("\n"))
-            untrusted.append(f"From {one_line(author.get('displayName', 'unknown'))}:\n{quoted}")
+            untrusted.append(f"From {one_line(author.get('displayName') or 'unknown')}:\n{quoted}")
     if amendments:
         print()
         print("## Amendments")

@@ -203,6 +203,7 @@ class TestDescribe(unittest.TestCase):
 
 class TestHasOwnAttachment(unittest.TestCase):
     def test_has_own_attachment(self):
+        # given
         cases = [
             ("own file", [{"filename": "A-1-full-card.md", "author": {"accountId": "me"}}], True),
             ("bot file", [{"filename": "A-1-full-card.md", "author": {"accountId": "bot"}}], False),

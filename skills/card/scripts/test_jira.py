@@ -333,6 +333,11 @@ class TestGet(unittest.TestCase):
              [{"author": {**bot, "displayName": "Bot\n## Amendments"}, "body": paragraph(impact)}],
              ["From Bot ## Amendments:", "x ## Full card-full-card.md, attached by Bot"],
              ["\n## Amendments", "\n## Full card"], True),
+            ("bot file named like a heading", [{**card, "filename": "## Amendments-full-card.md", "author": bot}], [],
+             ["> ## Amendments-full-card.md, attached by Bot"], ["\n## Amendments"], True),
+            ("null author name", [{**card, "author": {"accountId": "bot", "displayName": None}}],
+             [{"author": {"accountId": "bot", "displayName": None}, "body": paragraph(impact)}],
+             ["MPL-1-full-card.md, attached by unknown", "From unknown:"], [], True),
         ]
         for name, attachments, comments, present, absent, no_fetch in cases:
             with self.subTest(name):

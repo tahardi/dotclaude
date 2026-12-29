@@ -7,12 +7,20 @@ USAGE = """usage:
 """
 
 TOOL_HEADER = re.compile(r"^# .+  \(.+\.md\)$")
+PART_LINE = re.compile(r"^part \d+ of \d+")
 
 
 def strip_tool_header(text):
     lines = text.split("\n")
     if lines and TOOL_HEADER.match(lines[0]):
         lines = lines[1:]
+
+        if lines and lines[0].startswith("tags: "):
+            lines = lines[1:]
+
+        if lines and PART_LINE.match(lines[0]):
+            sys.exit("reading the ideas note: it came back in parts, re-read it whole")
+
     return "\n".join(lines)
 
 

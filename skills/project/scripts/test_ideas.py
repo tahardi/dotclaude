@@ -36,12 +36,21 @@ class TestIdeas(unittest.TestCase):
                 self.assertEqual(got, want)
 
     def test_strip_tool_header_parts(self):
-        # given
-        note = "# Ideas  (Ideas.md)\ntags: ideas, inbox\npart 1 of 3, pass part=2 for the next\n- First"
+        cases = [
+            (
+                "error - tagged note in parts",
+                "# Ideas  (Ideas.md)\ntags: ideas, inbox\npart 1 of 3, pass part=2 for the next\n- First",
+            ),
+            ("error - untagged note in parts", "# Ideas  (Ideas.md)\npart 1 of 3, pass part=2 for the next\n- First"),
+        ]
+        for name, text in cases:
+            with self.subTest(name):
+                # given
+                note = text
 
-        # when / then
-        with self.assertRaises(SystemExit):
-            strip_tool_header(note)
+                # when / then
+                with self.assertRaises(SystemExit):
+                    strip_tool_header(note)
 
     def test_remove_idea(self):
         cases = [

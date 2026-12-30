@@ -6,7 +6,7 @@ Taylor's Claude Code configuration: global instructions, skills, and settings. C
 |---|---|
 | `CLAUDE.md` | Global instructions |
 | `skills/card`, `skills/project`, `skills/refine`, `skills/retro` | Skills |
-| `skills/audit` | `/audit` runs `xena audit`, explains each drift, and checks Claude config drift the binary cannot |
+| `skills/audit` | `/audit` reads the latest `xena audit` report, explains each drift, and checks Claude config drift the binary cannot |
 | `skills/vibe` | `/vibe` runs a Vibe session that Maple's Vibe page starts: it changes Maple and dotclaude in the session's own worktrees, runs a quick check, rebases onto `vibe`, and pushes each change to `vibe` |
 | `skills/promote` | `/promote` runs in a Vibe session: it groups vibe-only Maple and dotclaude commits by feature and files the picked groups as refined cards in the active sprint, filling a waiting placeholder card and closing its vibe card when Taylor confirms the match; `/promote rebase` moves vibe onto main without the promoted commits |
 | `skills/repo-security-review` | `/repo-security-review` reviews a whole repo and files each weakness as one Jira card, listing every place it appears |

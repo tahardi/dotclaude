@@ -310,7 +310,11 @@ def create(project, summary, opts):
 
 
 def workflow_md(repo, key):
-    repo = repo.rstrip("/")
+    repo = os.path.abspath(os.path.expanduser(repo))
+    home = os.path.expanduser("~")
+    if repo.startswith(home + os.sep):
+        repo = "~" + repo[len(home):]
+
     name = f"{os.path.basename(repo)}-{key.lower()}-test-card"
     branch = f"{key.lower()}-test-card"
     return (
@@ -365,6 +369,9 @@ def mine(key):
     me = api("GET", "/rest/api/3/myself")
     assignee = api("GET", f"/rest/api/3/issue/{key}?fields=assignee")["fields"].get("assignee")
     state = assignee_state(assignee, me["accountId"])
+    if state == "other" and os.environ.get("JIRA_ACTS_FOR"):
+        state = assignee_state(assignee, os.environ["JIRA_ACTS_FOR"])
+
     if state == "other":
         sys.exit(f"checking {key} assignee: assigned to {assignee.get('displayName') or 'someone else'}")
     print(f"{key} is {'yours' if state == 'mine' else 'unassigned'}")

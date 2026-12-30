@@ -546,6 +546,18 @@ class TestVmSettings(unittest.TestCase):
         self.assertRegex(login, r"^[a-z0-9-]+\[bot\]$")
         self.assertNotIn("MAPLE_CLAUDE_LOGIN", desktop.get("env", {}))
 
+    def test_jira_acts_for(self):
+        # given
+        vm = read_json(VM_MANAGED)
+        desktop = read_json(DESKTOP)
+
+        # when
+        account = vm["env"].get("JIRA_ACTS_FOR", "")
+
+        # then
+        self.assertRegex(account, r"^[0-9A-Za-z:-]+$")
+        self.assertNotIn("JIRA_ACTS_FOR", desktop.get("env", {}))
+
     def test_vault_recall_hooks(self):
         # given
         hooks = read_json(VM_MANAGED)["hooks"]

@@ -94,12 +94,17 @@ class TestMine(unittest.TestCase):
     def test_mine(self):
         # given
         cases = [
-            ("own card", TAYLOR, "MPL-1 is yours\n"),
-            ("unassigned card", None, "MPL-1 is unassigned\n"),
+            ("own card", TAYLOR, {"JIRA_ACTS_FOR": ""}, "MPL-1 is yours\n"),
+            ("unassigned card", None, {"JIRA_ACTS_FOR": ""}, "MPL-1 is unassigned\n"),
+            ("card of the account it acts for", JAMES, {"JIRA_ACTS_FOR": "james-2"}, "MPL-1 is yours\n"),
         ]
 
-        for name, assignee, want in cases:
-            with self.subTest(name), mock.patch.object(jira, "api", fake_api(assignee)):
+        for name, assignee, env, want in cases:
+            with (
+                self.subTest(name),
+                mock.patch.object(jira, "api", fake_api(assignee)),
+                mock.patch.dict(os.environ, env),
+            ):
                 out = io.StringIO()
 
                 # when
@@ -112,12 +117,27 @@ class TestMine(unittest.TestCase):
     def test_mine_errors(self):
         # given
         cases = [
-            ("someone else's card", JAMES, "checking MPL-1 assignee: assigned to James Hardin"),
-            ("no display name", {"accountId": "james-2"}, "checking MPL-1 assignee: assigned to someone else"),
+            ("someone else's card", JAMES, {"JIRA_ACTS_FOR": ""}, "checking MPL-1 assignee: assigned to James Hardin"),
+            (
+                "no display name",
+                {"accountId": "james-2"},
+                {"JIRA_ACTS_FOR": ""},
+                "checking MPL-1 assignee: assigned to someone else",
+            ),
+            (
+                "acts for another account",
+                JAMES,
+                {"JIRA_ACTS_FOR": "other-3"},
+                "checking MPL-1 assignee: assigned to James Hardin",
+            ),
         ]
 
-        for name, assignee, want in cases:
-            with self.subTest(name), mock.patch.object(jira, "api", fake_api(assignee)):
+        for name, assignee, env, want in cases:
+            with (
+                self.subTest(name),
+                mock.patch.object(jira, "api", fake_api(assignee)),
+                mock.patch.dict(os.environ, env),
+            ):
                 # when
                 with self.assertRaises(SystemExit) as raised:
                     jira.mine("MPL-1")
@@ -235,10 +255,30 @@ class TestWorkflowMd(unittest.TestCase):
                 "~/Documents/code/wts/maple-mpl-617-test-card -b mpl-617-test-card --no-track origin/main`",
             ),
             (
+                "absolute path under home",
+                os.path.join(os.path.expanduser("~"), "Documents/code/xena"),
+                "XENA-9",
+                "`git -C ~/Documents/code/xena fetch origin && git -C ~/Documents/code/xena worktree add "
+                "~/Documents/code/wts/xena-xena-9-test-card -b xena-9-test-card --no-track origin/main`",
+            ),
+            (
                 "trailing slash",
-                "/home/bear/Documents/code/dotclaude/",
+                os.path.join(os.path.expanduser("~"), "Documents/code/dotclaude/"),
                 "DOT-3",
-                "worktree add ~/Documents/code/wts/dotclaude-dot-3-test-card -b dot-3-test-card --no-track",
+                "`git -C ~/Documents/code/dotclaude fetch origin && git -C ~/Documents/code/dotclaude worktree add "
+                "~/Documents/code/wts/dotclaude-dot-3-test-card -b dot-3-test-card --no-track",
+            ),
+            (
+                "path outside home",
+                "/srv/code/thing",
+                "DOT-4",
+                "`git -C /srv/code/thing fetch origin",
+            ),
+            (
+                "sibling of home",
+                os.path.expanduser("~") + "2/code/thing",
+                "DOT-5",
+                f"`git -C {os.path.expanduser('~')}2/code/thing fetch origin",
             ),
         ]
 

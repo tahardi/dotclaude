@@ -97,7 +97,22 @@ not skip it.
    - Run the formatters: `npm --prefix app run format` if `app/` exists and the card touched it.
    - Run `make pre-pr` from the worktree root. It must exit 0. On failure, find the root cause, fix it, and run it again.
    - Check each acceptance criterion and note the evidence: a test name, a command and its output, or a file.
-   - Criteria you cannot check (on-device checks, anything needing the user's hardware or accounts) go in a "Needs Taylor" list. They do not block the PR.
+   - For each criterion you cannot check here (on-device checks, anything needing the user's hardware or accounts),
+     take the first rung that works:
+     1. **End-to-end in CI:** write the end-to-end test in this PR, even when the session cannot run it locally, as
+        with Maple's end-to-end tests, which CI runs under `xvfb-run`. Cite its CI job as the evidence. It is not a
+        Needs Taylor step.
+     2. **Script on Taylor's machine:** one script, kept in the repo so later cards rerun it. It does the setup,
+        prints `PASS <check>` or `FAIL <check>: <what it saw>` for each check, exits non-zero on any `FAIL`, and
+        cleans up on exit with `trap ... EXIT`, failure included. It lives at `scripts/handtest/<slug>.sh` in Maple,
+        which groups scripts by area, and at `scripts/handtest_<slug>.sh` in Xena, dotclaude, and any other repo. A
+        check that needs made-up cards creates them inside the script with `jira.py test-card PROJECT SUMMARY`,
+        which prints the new key last, and moves them to `Done` in its cleanup with `jira.py transition KEY Done`.
+        Its Needs Taylor step is the one command that runs it, with Expect: every line starts with `PASS`.
+     3. **Manual:** only for look and feel or a YubiKey touch. The step starts with `Manual because <reason>.`
+
+     Scripts and manual steps go in a "Needs Taylor" list. They do not block the PR. Before writing new steps, run
+     `git ls-files 'scripts/handtest*'`, and add a step that reruns each script in the area the card changes.
    - Split Needs Taylor into `### Pre-merge` and `### Post-merge` subsections, and leave out an empty one. A step is
      pre-merge by default: Taylor runs it on the branch, with the repo's try command in the worktree, test cards, or a
      branch build. A step goes under Post-merge only when it cannot run before the merge, with one plain sentence
@@ -115,8 +130,10 @@ not skip it.
      the sandbox allows. Write the exact command that works, with any variables it needs and one plain sentence saying
      why it needs them. Never copy the bare command from the card or from habit. If no form of it works, say so in the
      PR and to Taylor instead of listing a step that fails.
-   - End Needs Taylor with a cleanup step whenever it has any steps. Make it the last Pre-merge step, and add one at the
-     end of Post-merge when those steps start or create anything. It:
+   - End Needs Taylor with a cleanup step whenever it has any manual steps; scripts clean up after themselves, so it
+     covers only what the manual steps start or create. Make it the last Pre-merge step, and add one at the end of
+     Post-merge when those steps start or create anything. `make try` also ends on its own once the PR merges or
+     closes or after 24 hours, but the cleanup step still ends it. It:
      1. Closes what the steps opened, then stops everything they started: app windows, background sessions, servers, and
         containers. Use the repo's cleanup command, such as `make try-clean`, when it has one.
      2. Deletes every file the steps made: throwaway configs, copied data, downloads, and test notes.
@@ -267,7 +284,8 @@ Run this after every change pushed once the PR is open, so the hand-test steps s
    the step's Expect. Never run a step that installs, provisions, merges, pulls into a main checkout, changes the VM,
    or costs money.
 2. For every other step, Post-merge ones included, check each path, command, flag, script, make target, test card
-   key, and expected text against the branch.
+   key, and expected text against the branch. Run `bash -n` on every hand-test script the PR adds or changes, and
+   check that each path it uses exists on the branch.
 3. Check again that the command that starts the app works, and that the cleanup step covers everything the steps now
    start or create, as in step 8.
 4. Rewrite every stale step in the format from step 8, and update the PR body with

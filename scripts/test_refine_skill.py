@@ -88,6 +88,32 @@ class TestRefineSkill(unittest.TestCase):
         # then
         self.assertIn("named in the arguments", last_rule)
 
+    def test_template_names_the_hand_test_rung(self):
+        # given
+        skill = read_skill()
+
+        # when
+        template = skill.split("## Template")[1].split("## Rules")[0]
+
+        # then
+        self.assertIn("- End-to-end in CI:", template)
+        self.assertIn("- Needs Taylor (pre-merge, script):", template)
+        self.assertIn("- Needs Taylor (pre-merge, manual because", template)
+        self.assertNotIn("<the hand test in the repo's try command", template)
+
+    def test_rules_pick_the_first_rung(self):
+        # given
+        skill = read_skill()
+
+        # when
+        rules = flat(skill.split("## Rules")[1])
+
+        # then
+        self.assertIn(
+            "end-to-end in CI, then a script on Taylor's machine, then manual only for look and feel or a YubiKey touch",
+            rules,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

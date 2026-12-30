@@ -42,6 +42,43 @@ class TestCardSkill(unittest.TestCase):
         self.assertIn("labeled `awaits-vibe`", stops)
         self.assertIn("is not `Done` and is labeled `vibe`", stops)
 
+    def test_needs_taylor_ladder(self):
+        # given
+        skill = read_skill()
+
+        # when
+        step = flat(skill.split("8. **Verify locally.**")[1].split("9. **Commit and push.**")[0])
+
+        # then
+        self.assertLess(step.index("**End-to-end in CI:**"), step.index("**Script on Taylor's machine:**"))
+        self.assertLess(step.index("**Script on Taylor's machine:**"), step.index("**Manual:**"))
+        for text in ["look and feel", "a YubiKey touch", "Manual because", "PASS", "FAIL", "trap"]:
+            self.assertIn(text, step)
+        self.assertIn("git ls-files 'scripts/handtest*'", step)
+
+    def test_hand_test_scripts_follow_the_scripts_folder(self):
+        # given
+        skill = read_skill()
+
+        # when
+        step = flat(skill.split("8. **Verify locally.**")[1].split("9. **Commit and push.**")[0])
+
+        # then
+        self.assertIn("`scripts/handtest/<slug>.sh` in Maple", step)
+        self.assertIn("`scripts/handtest_<slug>.sh`", step)
+        self.assertIn("jira.py test-card", step)
+        self.assertIn("`Done` in its cleanup", step)
+
+    def test_recheck_checks_hand_test_scripts(self):
+        # given
+        skill = read_skill()
+
+        # when
+        recheck = flat(skill.split("## Recheck Needs Taylor")[1].split("\n## ")[0])
+
+        # then
+        self.assertIn("bash -n", recheck)
+
 
 if __name__ == "__main__":
     unittest.main()

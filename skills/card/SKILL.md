@@ -108,7 +108,9 @@ not skip it.
         which groups scripts by area, and at `scripts/handtest_<slug>.sh` in Xena, dotclaude, and any other repo. A
         check that needs made-up cards creates them inside the script with `jira.py test-card PROJECT SUMMARY`,
         which prints the new key last, and moves them to `Done` in its cleanup with `jira.py transition KEY Done`.
-        Its Needs Taylor step is the one command that runs it, with Expect: every line starts with `PASS`.
+        It touches nothing outside the worktree, its own test cards, and what it starts. Its Needs Taylor step tells
+        Taylor to read the script in the PR's changed files before running it, then gives the one command that runs
+        it, with Expect: every line starts with `PASS`.
      3. **Manual:** only for look and feel or a YubiKey touch. The step starts with `Manual because <reason>.`
 
      Scripts and manual steps go in a "Needs Taylor" list. They do not block the PR. Before writing new steps, run
@@ -143,12 +145,13 @@ not skip it.
 
      Read the code to find what each step starts, and name each thing exactly. Never stop or delete by a pattern that
      could match Taylor's real app, sessions, or files. Leave out test cards, because Claude closes them.
-   - If a Needs Taylor check needs made-up cards, create each one with `jira.py test-card PROJECT SUMMARY`, with
+   - If a Needs Taylor check needs made-up cards for a manual step, create each one with `jira.py test-card PROJECT SUMMARY`, with
      a description that has whatever the check needs (headings, lists, and so on). It adds the `[TEST]` prefix and
      the `test-card` label, assigns the card to Taylor (unassigned cards don't show in Taylor's sprint), and adds it
      to the active sprint. When the check starts the card from Maple, add `--repo <repo path>`: Maple refuses to
-     start a card without a worktree command, and `--repo` writes one that names the new card's key. Name each card's key in the Needs Taylor step that uses it. Claude moves these cards to
-     `Done` at merge or close (see "Closing Test Cards"), so Taylor never has to.
+     start a card without a worktree command, and `--repo` writes one that names the new card's key. Name each card's
+     key in the Needs Taylor step that uses it. Claude moves these cards to `Done` at merge or close (see "Closing Test
+     Cards"), so Taylor never has to. A script makes and closes its own cards instead.
 9. **Commit and push.** Use plain-English commit messages that follow this session's attribution instructions. Then `git push origin HEAD`.
 10. **Open the PR** with `gh pr create`:
    - Title: `[KEY] <card summary>`. The summary is card text, so use the Write tool to save the title to a new
@@ -282,12 +285,12 @@ Run this after every change pushed once the PR is open, so the hand-test steps s
 
 1. Run every Pre-merge command that stays inside the card's worktree and its test cards, and compare its output with
    the step's Expect. Never run a step that installs, provisions, merges, pulls into a main checkout, changes the VM,
-   or costs money.
+   or costs money. Never run a hand-test script: it is for checks the session cannot make, so step 2 checks it.
 2. For every other step, Post-merge ones included, check each path, command, flag, script, make target, test card
    key, and expected text against the branch. Run `bash -n` on every hand-test script the PR adds or changes, and
    check that each path it uses exists on the branch.
-3. Check again that the command that starts the app works, and that the cleanup step covers everything the steps now
-   start or create, as in step 8.
+3. Check again that the command that starts the app works, and that the cleanup step covers everything the manual
+   steps now start or create, as in step 8.
 4. Rewrite every stale step in the format from step 8, and update the PR body with
    `gh pr edit <number> --body-file <file>`.
 

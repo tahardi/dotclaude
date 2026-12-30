@@ -79,6 +79,38 @@ class TestCardSkill(unittest.TestCase):
         # then
         self.assertIn("bash -n", recheck)
 
+    def test_needs_taylor_ladder_rules(self):
+        # given
+        skill = read_skill()
+
+        # when
+        step = flat(skill.split("8. **Verify locally.**")[1].split("9. **Commit and push.**")[0])
+
+        # then
+        for text in [
+            "Cite its CI job as the evidence. It is not a Needs Taylor step.",
+            "exits non-zero on any `FAIL`",
+            "Expect: every line starts with `PASS`",
+            "read the script in the PR's changed files before running it",
+            "touches nothing outside the worktree, its own test cards, and what it starts",
+            "whenever it has any manual steps",
+            "`make try` also ends on its own once the PR merges or closes or after 24 hours",
+            "made-up cards for a manual step",
+        ]:
+            self.assertIn(text, step)
+
+    def test_recheck_leaves_hand_test_scripts_to_taylor(self):
+        # given
+        skill = read_skill()
+
+        # when
+        recheck = flat(skill.split("## Recheck Needs Taylor")[1].split("\n## ")[0])
+
+        # then
+        self.assertIn("Never run a hand-test script", recheck)
+        self.assertIn("check that each path it uses exists on the branch", recheck)
+        self.assertIn("covers everything the manual steps now start or create", recheck)
+
 
 if __name__ == "__main__":
     unittest.main()

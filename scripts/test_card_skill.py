@@ -52,7 +52,7 @@ class TestCardSkill(unittest.TestCase):
         # then
         self.assertLess(step.index("**End-to-end in CI:**"), step.index("**Script on Taylor's machine:**"))
         self.assertLess(step.index("**Script on Taylor's machine:**"), step.index("**Manual:**"))
-        for text in ["look and feel", "a YubiKey touch", "Manual because", "PASS", "FAIL", "trap"]:
+        for text in ["no script can drive", "look and feel", "a YubiKey touch", "Manual because", "PASS", "FAIL", "trap"]:
             self.assertIn(text, step)
         self.assertIn("git ls-files 'scripts/handtest*'", step)
 

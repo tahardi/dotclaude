@@ -109,7 +109,7 @@ Each section has, in order:
   results, then the implementation that makes it pass (signatures, error messages starting with an "-ing" verb).
 - `**Acceptance criteria:**` the tests that pass, the hand checks, and the pre-PR command exiting 0. For each hand
   check, pick the first rung that works: end-to-end in CI, then a script on Taylor's machine, then manual only for
-  look and feel or a YubiKey touch. Write them as `End-to-end in CI:`, `Needs Taylor (pre-merge, script):`, or
+  what no script can drive, such as look and feel or a YubiKey touch. Write them as `End-to-end in CI:`, `Needs Taylor (pre-merge, script):`, or
   `Needs Taylor (pre-merge, manual because <reason>):`. Write `Needs Taylor (post-merge, because <reason>):` only when
   a check cannot run before merge.
 

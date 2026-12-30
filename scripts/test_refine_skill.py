@@ -110,7 +110,7 @@ class TestRefineSkill(unittest.TestCase):
 
         # then
         self.assertIn(
-            "end-to-end in CI, then a script on Taylor's machine, then manual only for look and feel or a YubiKey touch",
+            "end-to-end in CI, then a script on Taylor's machine, then manual only for what no script can drive, such as look and feel or a YubiKey touch",
             rules,
         )
         self.assertIn("A script rung gets its own step pair naming the script path and its checks.", rules)

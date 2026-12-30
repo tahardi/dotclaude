@@ -111,7 +111,8 @@ not skip it.
         It touches nothing outside the worktree, its own test cards, and what it starts. Its Needs Taylor step tells
         Taylor to read the script in the PR's changed files before running it, then gives the one command that runs
         it, with Expect: every line starts with `PASS`.
-     3. **Manual:** only for look and feel or a YubiKey touch. The step starts with `Manual because <reason>.`
+     3. **Manual:** only for what no script can drive, such as look and feel or a YubiKey touch. Script as much of a
+        check as possible, and leave only the rest manual. The step starts with `Manual because <reason>.`
 
      Scripts and manual steps go in a "Needs Taylor" list. They do not block the PR. Before writing new steps, run
      `git ls-files 'scripts/handtest*'`, and add a step that reruns each script in the area the card changes.

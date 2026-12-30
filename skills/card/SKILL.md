@@ -145,10 +145,10 @@ not skip it.
 
      Read the code to find what each step starts, and name each thing exactly. Never stop or delete by a pattern that
      could match Taylor's real app, sessions, or files. Leave out test cards, because Claude closes them.
-   - If a Needs Taylor check needs made-up cards for a manual step, create each one with `jira.py test-card PROJECT SUMMARY`, with
-     a description that has whatever the check needs (headings, lists, and so on). It adds the `[TEST]` prefix and
-     the `test-card` label, assigns the card to Taylor (unassigned cards don't show in Taylor's sprint), and adds it
-     to the active sprint. When the check starts the card from Maple, add `--repo <repo path>`: Maple refuses to
+   - If a Needs Taylor check needs made-up cards for a manual step, create each one with
+     `jira.py test-card PROJECT SUMMARY`, with a description that has whatever the check needs (headings, lists, and so
+     on). It adds the `[TEST]` prefix and the `test-card` label, assigns the card to Taylor (unassigned cards don't show
+     in Taylor's sprint), and adds it to the active sprint. When the check starts the card from Maple, add `--repo <repo path>`: Maple refuses to
      start a card without a worktree command, and `--repo` writes one that names the new card's key. Name each card's
      key in the Needs Taylor step that uses it. Claude moves these cards to `Done` at merge or close (see "Closing Test
      Cards"), so Taylor never has to. A script makes and closes its own cards instead.

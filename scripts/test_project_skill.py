@@ -27,8 +27,10 @@ class TestProjectSkill(unittest.TestCase):
             "end-to-end in CI, then a script on Taylor's machine, then manual only for look and feel or a YubiKey touch",
             acceptance,
         )
+        self.assertIn("`End-to-end in CI:`", acceptance)
         self.assertIn("`Needs Taylor (pre-merge, script):`", acceptance)
         self.assertIn("`Needs Taylor (pre-merge, manual because <reason>):`", acceptance)
+        self.assertIn("`Needs Taylor (post-merge, because <reason>):` only when a check cannot run before merge", acceptance)
 
 
 if __name__ == "__main__":

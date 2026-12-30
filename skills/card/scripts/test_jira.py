@@ -94,12 +94,17 @@ class TestMine(unittest.TestCase):
     def test_mine(self):
         # given
         cases = [
-            ("own card", TAYLOR, "MPL-1 is yours\n"),
-            ("unassigned card", None, "MPL-1 is unassigned\n"),
+            ("own card", TAYLOR, {"JIRA_ACTS_FOR": ""}, "MPL-1 is yours\n"),
+            ("unassigned card", None, {"JIRA_ACTS_FOR": ""}, "MPL-1 is unassigned\n"),
+            ("card of the account it acts for", JAMES, {"JIRA_ACTS_FOR": "james-2"}, "MPL-1 is yours\n"),
         ]
 
-        for name, assignee, want in cases:
-            with self.subTest(name), mock.patch.object(jira, "api", fake_api(assignee)):
+        for name, assignee, env, want in cases:
+            with (
+                self.subTest(name),
+                mock.patch.object(jira, "api", fake_api(assignee)),
+                mock.patch.dict(os.environ, env),
+            ):
                 out = io.StringIO()
 
                 # when
@@ -112,12 +117,27 @@ class TestMine(unittest.TestCase):
     def test_mine_errors(self):
         # given
         cases = [
-            ("someone else's card", JAMES, "checking MPL-1 assignee: assigned to James Hardin"),
-            ("no display name", {"accountId": "james-2"}, "checking MPL-1 assignee: assigned to someone else"),
+            ("someone else's card", JAMES, {"JIRA_ACTS_FOR": ""}, "checking MPL-1 assignee: assigned to James Hardin"),
+            (
+                "no display name",
+                {"accountId": "james-2"},
+                {"JIRA_ACTS_FOR": ""},
+                "checking MPL-1 assignee: assigned to someone else",
+            ),
+            (
+                "acts for another account",
+                JAMES,
+                {"JIRA_ACTS_FOR": "other-3"},
+                "checking MPL-1 assignee: assigned to James Hardin",
+            ),
         ]
 
-        for name, assignee, want in cases:
-            with self.subTest(name), mock.patch.object(jira, "api", fake_api(assignee)):
+        for name, assignee, env, want in cases:
+            with (
+                self.subTest(name),
+                mock.patch.object(jira, "api", fake_api(assignee)),
+                mock.patch.dict(os.environ, env),
+            ):
                 # when
                 with self.assertRaises(SystemExit) as raised:
                     jira.mine("MPL-1")

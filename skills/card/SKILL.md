@@ -43,8 +43,9 @@ If rules 1 and 2 conflict, stop and ask the user.
 Run this before changing anything, so the card process never touches a collaborator's work. The `force` argument does
 not skip it.
 
-1. Run `jira.py mine KEY`. It exits 0 when the card is the user's or unassigned. When it exits 1 with
-   `assigned to <name>`, the check fails for that name.
+1. Run `jira.py mine KEY`. It exits 0 when the card is the user's or unassigned. When the `JIRA_ACTS_FOR`
+   environment variable holds an account ID, that account's cards count as the user's too: the VM signs in to Jira as
+   a bot and acts for Taylor this way. When it exits 1 with `assigned to <name>`, the check fails for that name.
 2. In the card's repo, find the PR with "Finding a card's PR". With no PR, or when the card names no branch, the check
    passes. Otherwise its `author.login` must be the repository owner's login, from
    `gh repo view --json owner --jq .owner.login`, or Claude's own when `$MAPLE_CLAUDE_LOGIN` is set. That variable is

@@ -239,6 +239,10 @@ def card_index(manifest, cid):
     return [c["id"] for c in manifest["cards"]].index(cid)
 
 
+def has_own_attachment(attached, name, me):
+    return any(a["filename"] == name and (a.get("author") or {}).get("accountId") == me for a in attached)
+
+
 def apply(manifest_path):
     import jira
 
@@ -284,6 +288,7 @@ def apply(manifest_path):
         print("card", key, r["title"])
 
     keys = {cid: k for cid, k in state.items() if not cid.startswith("_")}
+    me = jira.api("GET", "/rest/api/3/myself")["accountId"]
     for r in rows:
         if r["id"] in state.get("_described", []):
             continue
@@ -294,7 +299,7 @@ def apply(manifest_path):
             with open(full, "w") as f:
                 f.write(md)
             attached = jira.api("GET", f"/rest/api/3/issue/{key}?fields=attachment")["fields"]["attachment"]
-            if not any(a["filename"] == os.path.basename(full) for a in attached):
+            if not has_own_attachment(attached, os.path.basename(full), me):
                 jira.attach(key, full)
             md = md.split("- [ ] **Step 1", 1)[0] + f"\n\n**Full card:** every step is in the attached `{key}-full-card.md`."
         jira.api("PUT", f"/rest/api/3/issue/{key}", {"fields": {"description": convert(md)}})

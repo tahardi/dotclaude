@@ -1,7 +1,7 @@
 import copy
 import unittest
 
-from cards import card_map, describe, validate
+from cards import card_map, describe, has_own_attachment, validate
 
 SPEC = "- **R-F-1:** Logs an attack.\n- **R-SEC-1:** Key auth.\n- **R-OPS-1:** CI.\n- **R-F-2:** Meal photos.\n"
 
@@ -199,6 +199,25 @@ class TestDescribe(unittest.TestCase):
         self.assertIn("~/Documents/code/wts/maple-halo-12-server-skeleton", got)
         self.assertIn("`npm run pre-pr` from the worktree root", got)
         self.assertIn("Never commit to `main`. Run `make tools` first.", got)
+
+
+class TestHasOwnAttachment(unittest.TestCase):
+    def test_has_own_attachment(self):
+        # given
+        cases = [
+            ("own file", [{"filename": "A-1-full-card.md", "author": {"accountId": "me"}}], True),
+            ("bot file", [{"filename": "A-1-full-card.md", "author": {"accountId": "bot"}}], False),
+            ("no author", [{"filename": "A-1-full-card.md"}], False),
+            ("own other file", [{"filename": "notes.md", "author": {"accountId": "me"}}], False),
+            ("none", [], False),
+        ]
+        for name, attached, want in cases:
+            with self.subTest(name):
+                # when
+                got = has_own_attachment(attached, "A-1-full-card.md", "me")
+
+                # then
+                self.assertEqual(want, got)
 
 
 if __name__ == "__main__":

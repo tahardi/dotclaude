@@ -26,11 +26,11 @@ paths=(
 failed=0
 
 clean() {
-	tr -d '\000-\010\013-\037\177'
+	LC_ALL=C tr -d '\000-\010\013-\037\177-\377'
 }
 
 vm() {
-	ssh -F "$HOME/.config/xena/ssh_config" xena-dev -- "$@" | clean
+	ssh -F "$HOME/.config/xena/ssh_config" xena-dev -- "$@" 2>&1 | clean
 }
 
 vm_claude() {
@@ -38,7 +38,7 @@ vm_claude() {
 		-F "$HOME/.config/xena/ssh_config" \
 		-R "/home/dev/.xena/vault.sock:$HOME/.local/state/xena/vault.sock" \
 		xena-dev \
-		-- "cd $probe && claude -p '$1'" </dev/null | clean
+		-- "cd $probe && claude -p '$1'" </dev/null 2>&1 | clean
 }
 
 pass() {
@@ -75,10 +75,10 @@ fi
 trap cleanup EXIT
 
 settings=/etc/claude-code/managed-settings.json
-if ! blocks=$(vm "jq -r '.sandbox.filesystem.denyWrite[]?' $settings | sed 's|^~|/home/dev|'"); then
+if ! blocks=$(vm "jq -r '.sandbox.filesystem.denyWrite[]?' $settings"); then
 	blocks="unreadable"
 fi
-if [ "$blocks" = "$(printf '%s\n' "${paths[@]}")" ]; then
+if [ "$blocks" = "$(printf '%s\n' "${paths[@]}" | sed 's|^/home/dev|~|')" ]; then
 	pass "sandbox lists the eight write blocks"
 else
 	fail "sandbox lists the eight write blocks" "denyWrite is [$(echo "$blocks" | paste -sd ' ')]"

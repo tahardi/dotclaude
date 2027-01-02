@@ -271,6 +271,16 @@
         "~/.cache",
         "~/go",
         "~/.local/state/maple/reviews"
+      ],
+      "denyWrite": [
+        "~/Documents/code/CLAUDE.md",
+        "~/Documents/code/CLAUDE.local.md",
+        "~/Documents/code/AGENTS.md",
+        "~/Documents/code/.claude",
+        "~/Documents/code/wts/CLAUDE.md",
+        "~/Documents/code/wts/CLAUDE.local.md",
+        "~/Documents/code/wts/AGENTS.md",
+        "~/Documents/code/wts/.claude"
       ]
     },
     "network": {

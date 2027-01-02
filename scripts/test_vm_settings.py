@@ -258,6 +258,27 @@ class TestVmSettings(unittest.TestCase):
         for rule in rules:
             self.assertNotIn(rule, desktop_deny, "keeping the desktop as the path for reviewed instruction changes")
 
+    def test_vm_code_folder_shell_writes_are_denied(self):
+        # given
+        settings = read_json(VM_MANAGED)
+
+        # when
+        filesystem = settings["sandbox"]["filesystem"]
+
+        # then
+        self.assertEqual(
+            set(filesystem["denyWrite"]),
+            {
+                f"{d}/{n}"
+                for d in ["~/Documents/code", "~/Documents/code/wts"]
+                for n in ["CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", ".claude"]
+            },
+            "denying a different set of writes than this card decided",
+        )
+        for path in filesystem["denyWrite"]:
+            self.assertIsNone(re.search(r"[*?\[\]]", path), f"skipping {path} as a glob on Linux")
+        self.assertIn("~/Documents/code", filesystem["allowWrite"], "narrowing the code folder write grant")
+
     def test_desktop_denies_edits_to_the_instructions_copy(self):
         # given
         settings = read_json(DESKTOP)

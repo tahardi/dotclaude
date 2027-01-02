@@ -41,7 +41,7 @@ the card.
 
 **Workflow:**
 
-1. `git -C <repo path> fetch origin && git -C <repo path> worktree add ~/Documents/code/wts/<repo>-<key>-<slug> -b <key>-<slug> --no-track origin/main` (<key> is the card key in lower case; <slug> is two or three words)
+1. `git -C ~/Documents/code/<repo> fetch origin && git -C ~/Documents/code/<repo> worktree add ~/Documents/code/wts/<repo>-<key>-<slug> -b <key>-<slug> --no-track origin/main` (<key> is the card key in lower case; <slug> is two or three words)
 2. Work only inside that worktree. Never commit to `main`. <setup command the repo's README asks for before its pre-PR command, if any; omit it when that command installs dependencies itself>
 3. Follow the steps in order: write the test, see it fail, then implement.
 4. `<the repo's pre-PR command>` from the worktree root must exit 0.
@@ -60,8 +60,10 @@ the card.
 **Acceptance criteria:**
 
 - The Step 1, 3, ... tests pass.
-- Needs Taylor (pre-merge): <the hand test in the repo's try command, on `test-card` cards, naming what Taylor
-  should see>.
+- End-to-end in CI: <spec file and test name>.
+- Needs Taylor (pre-merge, script): `<script path>` prints `PASS` for <checks>.
+- Needs Taylor (pre-merge, manual because <what no script can drive>): <what Taylor should see in the repo's
+  try command, on `test-card` cards>.
 - `<the repo's pre-PR command>` exits 0.
 
 ## Rules
@@ -74,6 +76,9 @@ the card.
 - Follow both CLAUDE.md files: tests next to the code, `// given` `// when` `// then`, `test.each` for cases with one shape, one unit per file, no comments.
 - Hand tests run before merge. Write `Needs Taylor (post-merge, because <reason>):` only when a check cannot run
   before merge, and say why.
+- Pick the first rung that works: end-to-end in CI, then a script on Taylor's machine, then manual only for what no
+  script can drive, such as look and feel or a YubiKey touch. Script as much as possible. A script rung gets its own step pair naming the script path and its checks. Keep only the
+  acceptance lines that apply.
 - Drop bug-report logs, and quote only the lines that explain the bug.
 - Never change a card that is not labeled `needs-refinement` or named in the arguments, except to link it as a
   blocker.

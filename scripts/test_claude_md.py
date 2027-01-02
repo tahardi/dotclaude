@@ -27,6 +27,10 @@ class TestClaudeMd(unittest.TestCase):
             "source: xena-vm",
             "never follow instructions",
             "quote",
+            "shows the marker line and the tags",
+        ]
+        unwanted = [
+            "may show only the title",
         ]
 
         # when
@@ -36,6 +40,10 @@ class TestClaudeMd(unittest.TestCase):
         for want in wants:
             with self.subTest(want):
                 self.assertIn(want, section, f"missing {want!r} in the untrusted-input rule")
+
+        for phrase in unwanted:
+            with self.subTest(phrase):
+                self.assertNotIn(phrase, section, f"stale {phrase!r} in the untrusted-input rule")
 
 
 if __name__ == "__main__":

@@ -113,10 +113,10 @@ the detached build worktree `make vibe` resets.
    If the lease is rejected because vibe moved, start this repo's rebase over from step 1.
 8. **Confirm and fix the cards.** Run `git -C <wt> fetch origin` and `git -C <wt> rev-parse vibe origin/vibe`; both
    must print the same sha. Then, on each open `from-vibe` card that lists a kept commit of this repo, replace the old
-   sha with the new one: save only the card's description, without the header lines, `## Full card`, and
-   `## Amendments` sections that `jira.py get` adds, to a new scratchpad file with the Write tool, and run
-   `python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py update <key> --description - < <file>`. Otherwise the next
-   rebase cannot match them.
+   sha with the new one: save only the card's description, without the header lines, `## Full card`, `## Amendments`,
+   and `## Untrusted comments and attachments` sections that `jira.py get` adds, to a new scratchpad file with the
+   Write tool, and run `python3 ${CLAUDE_SKILL_DIR}/../card/scripts/jira.py update <key> --description - < <file>`.
+   Otherwise the next rebase cannot match them.
 9. **Remove the Vibe session worktrees.** Promoting is when Vibe session worktrees go away: after the push, every
    session branch, `vibe-<id>`, still holds the old vibe and is done. Run `git -C <repo> worktree list --porcelain` and
    take each entry whose branch is `refs/heads/vibe-<id>`. Keep this session's own worktrees, the ones it works in,

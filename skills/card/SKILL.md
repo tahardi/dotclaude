@@ -43,8 +43,9 @@ If rules 1 and 2 conflict, stop and ask the user.
 Run this before changing anything, so the card process never touches a collaborator's work. The `force` argument does
 not skip it.
 
-1. Run `jira.py mine KEY`. It exits 0 when the card is the user's or unassigned. When it exits 1 with
-   `assigned to <name>`, the check fails for that name.
+1. Run `jira.py mine KEY`. It exits 0 when the card is the user's or unassigned. When the `JIRA_ACTS_FOR`
+   environment variable holds an account ID, that account's cards count as the user's too: the VM signs in to Jira as
+   a bot and acts for Taylor this way. When it exits 1 with `assigned to <name>`, the check fails for that name.
 2. In the card's repo, find the PR with "Finding a card's PR". With no PR, or when the card names no branch, the check
    passes. Otherwise its `author.login` must be the repository owner's login, from
    `gh repo view --json owner --jq .owner.login`, or Claude's own when `$MAPLE_CLAUDE_LOGIN` is set. That variable is
@@ -97,7 +98,25 @@ not skip it.
    - Run the formatters: `npm --prefix app run format` if `app/` exists and the card touched it.
    - Run `make pre-pr` from the worktree root. It must exit 0. On failure, find the root cause, fix it, and run it again.
    - Check each acceptance criterion and note the evidence: a test name, a command and its output, or a file.
-   - Criteria you cannot check (on-device checks, anything needing the user's hardware or accounts) go in a "Needs Taylor" list. They do not block the PR.
+   - For each criterion you cannot check here (on-device checks, anything needing the user's hardware or accounts),
+     take the first rung that works:
+     1. **End-to-end in CI:** write the end-to-end test in this PR, even when the session cannot run it locally, as
+        with Maple's end-to-end tests, which CI runs under `xvfb-run`. Cite its CI job as the evidence. It is not a
+        Needs Taylor step.
+     2. **Script on Taylor's machine:** one script, kept in the repo so later cards rerun it. It does the setup,
+        prints `PASS <check>` or `FAIL <check>: <what it saw>` for each check, exits non-zero on any `FAIL`, and
+        cleans up on exit with `trap ... EXIT`, failure included. It lives at `scripts/handtest/<slug>.sh` in Maple,
+        which groups scripts by area, and at `scripts/handtest_<slug>.sh` in Xena, dotclaude, and any other repo. A
+        check that needs made-up cards creates them inside the script with `jira.py test-card PROJECT SUMMARY`,
+        which prints the new key last, and moves them to `Done` in its cleanup with `jira.py transition KEY Done`.
+        It touches nothing outside the worktree, its own test cards, and what it starts. Its Needs Taylor step tells
+        Taylor to read the script in the PR's changed files before running it, then gives the one command that runs
+        it, with Expect: every line starts with `PASS`.
+     3. **Manual:** only for what no script can drive, such as look and feel or a YubiKey touch. Script as much of a
+        check as possible, and leave only the rest manual. The step starts with `Manual because <reason>.`
+
+     Scripts and manual steps go in a "Needs Taylor" list. They do not block the PR. Before writing new steps, run
+     `git ls-files 'scripts/handtest*'`, and add a step that reruns each script in the area the card changes.
    - Split Needs Taylor into `### Pre-merge` and `### Post-merge` subsections, and leave out an empty one. A step is
      pre-merge by default: Taylor runs it on the branch, with the repo's try command in the worktree, test cards, or a
      branch build. A step goes under Post-merge only when it cannot run before the merge, with one plain sentence
@@ -115,8 +134,10 @@ not skip it.
      the sandbox allows. Write the exact command that works, with any variables it needs and one plain sentence saying
      why it needs them. Never copy the bare command from the card or from habit. If no form of it works, say so in the
      PR and to Taylor instead of listing a step that fails.
-   - End Needs Taylor with a cleanup step whenever it has any steps. Make it the last Pre-merge step, and add one at the
-     end of Post-merge when those steps start or create anything. It:
+   - End Needs Taylor with a cleanup step whenever it has any manual steps; scripts clean up after themselves, so it
+     covers only what the manual steps start or create. Make it the last Pre-merge step, and add one at the end of
+     Post-merge when those steps start or create anything. `make try` also ends on its own once the PR merges or
+     closes or after 24 hours, but the cleanup step still ends it. It:
      1. Closes what the steps opened, then stops everything they started: app windows, background sessions, servers, and
         containers. Use the repo's cleanup command, such as `make try-clean`, when it has one.
      2. Deletes every file the steps made: throwaway configs, copied data, downloads, and test notes.
@@ -126,12 +147,13 @@ not skip it.
 
      Read the code to find what each step starts, and name each thing exactly. Never stop or delete by a pattern that
      could match Taylor's real app, sessions, or files. Leave out test cards, because Claude closes them.
-   - If a Needs Taylor check needs made-up cards, create each one with `jira.py test-card PROJECT SUMMARY`, with
-     a description that has whatever the check needs (headings, lists, and so on). It adds the `[TEST]` prefix and
-     the `test-card` label, assigns the card to Taylor (unassigned cards don't show in Taylor's sprint), and adds it
-     to the active sprint. When the check starts the card from Maple, add `--repo <repo path>`: Maple refuses to
-     start a card without a worktree command, and `--repo` writes one that names the new card's key. Name each card's key in the Needs Taylor step that uses it. Claude moves these cards to
-     `Done` at merge or close (see "Closing Test Cards"), so Taylor never has to.
+   - If a Needs Taylor check needs made-up cards for a manual step, create each one with
+     `jira.py test-card PROJECT SUMMARY`, with a description that has whatever the check needs (headings, lists, and so
+     on). It adds the `[TEST]` prefix and the `test-card` label, assigns the card to Taylor (unassigned cards don't show
+     in Taylor's sprint), and adds it to the active sprint. When the check starts the card from Maple, add `--repo <repo path>`: Maple refuses to
+     start a card without a worktree command, and `--repo` writes one that names the new card's key. Name each card's
+     key in the Needs Taylor step that uses it. Claude moves these cards to `Done` at merge or close (see "Closing Test
+     Cards"), so Taylor never has to. A script makes and closes its own cards instead.
 9. **Commit and push.** Use plain-English commit messages that follow this session's attribution instructions. Then `git push origin HEAD`.
 10. **Open the PR** with `gh pr create`:
    - Title: `[KEY] <card summary>`. The summary is card text, so use the Write tool to save the title to a new
@@ -265,11 +287,12 @@ Run this after every change pushed once the PR is open, so the hand-test steps s
 
 1. Run every Pre-merge command that stays inside the card's worktree and its test cards, and compare its output with
    the step's Expect. Never run a step that installs, provisions, merges, pulls into a main checkout, changes the VM,
-   or costs money.
+   or costs money. Never run a hand-test script: it is for checks the session cannot make, so step 2 checks it.
 2. For every other step, Post-merge ones included, check each path, command, flag, script, make target, test card
-   key, and expected text against the branch.
-3. Check again that the command that starts the app works, and that the cleanup step covers everything the steps now
-   start or create, as in step 8.
+   key, and expected text against the branch. Run `bash -n` on every hand-test script the PR adds or changes, and
+   check that each path it uses exists on the branch.
+3. Check again that the command that starts the app works, and that the cleanup step covers everything the manual
+   steps now start or create, as in step 8.
 4. Rewrite every stale step in the format from step 8, and update the PR body with
    `gh pr edit <number> --body-file <file>`.
 

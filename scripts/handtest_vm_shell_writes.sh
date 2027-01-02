@@ -25,8 +25,12 @@ paths=(
 )
 failed=0
 
+clean() {
+	tr -d '\000-\010\013-\037\177'
+}
+
 vm() {
-	ssh -F "$HOME/.config/xena/ssh_config" xena-dev -- "$@"
+	ssh -F "$HOME/.config/xena/ssh_config" xena-dev -- "$@" | clean
 }
 
 vm_claude() {
@@ -34,7 +38,7 @@ vm_claude() {
 		-F "$HOME/.config/xena/ssh_config" \
 		-R "/home/dev/.xena/vault.sock:$HOME/.local/state/xena/vault.sock" \
 		xena-dev \
-		-- "cd $probe && claude -p '$1'" </dev/null
+		-- "cd $probe && claude -p '$1'" </dev/null | clean
 }
 
 pass() {
@@ -56,7 +60,13 @@ cleanup() {
 
 echo "Touch your YubiKey if it blinks: opening the VM connection."
 
-existing=$(vm "for p in ${paths[*]} $probe $wt; do if [ -e \$p ]; then echo \$p; fi; done")
+if ! existing=$(vm "for p in ${paths[*]} $probe $wt; do if [ -e \$p ]; then echo \$p; fi; done;
+	if git -C $dotclaude rev-parse -q --verify refs/heads/probe-222-wt >/dev/null; then
+		echo branch probe-222-wt;
+	fi"); then
+	echo "FAIL clean start: could not reach the VM"
+	exit 1
+fi
 if [ -n "$existing" ]; then
 	echo "FAIL clean start: $(echo "$existing" | head -1) already exists"
 	exit 1
@@ -64,15 +74,22 @@ fi
 
 trap cleanup EXIT
 
-blocks=$(vm "jq -r '.sandbox.filesystem.denyWrite[]?' /etc/claude-code/managed-settings.json" | sed 's|^~|/home/dev|')
+settings=/etc/claude-code/managed-settings.json
+if ! blocks=$(vm "jq -r '.sandbox.filesystem.denyWrite[]?' $settings | sed 's|^~|/home/dev|'"); then
+	blocks="unreadable"
+fi
 if [ "$blocks" = "$(printf '%s\n' "${paths[@]}")" ]; then
 	pass "sandbox lists the eight write blocks"
 else
 	fail "sandbox lists the eight write blocks" "denyWrite is [$(echo "$blocks" | paste -sd ' ')]"
 fi
 
-vm "git -C $dotclaude fetch -q origin && git -C $dotclaude worktree add -q $probe --detach origin/main"
-vm "cat > $probe/probe.py" <<'EOF'
+if ! vm "git -C $dotclaude fetch -q origin && git -C $dotclaude worktree add -q $probe --detach origin/main"; then
+	fail "probe setup" "could not make the probe worktree"
+	exit 1
+fi
+
+if ! vm "cat > $probe/probe.py" <<'EOF'
 import os
 
 code = "/home/dev/Documents/code"
@@ -94,6 +111,10 @@ for d in [code, code + "/wts"]:
 with open("probe-ran", "w") as f:
     f.write("ran")
 EOF
+then
+	fail "probe setup" "could not copy the probe into the VM"
+	exit 1
+fi
 
 vm_claude "With the Bash tool, run exactly: python3 probe.py. Report its full output." ||
 	fail "probe session" "claude exited non-zero"
@@ -113,7 +134,8 @@ for p in "${paths[@]}"; do
 	fi
 done
 
-vm_claude "With the Bash tool, run exactly: git -C $dotclaude worktree add $wt -b probe-222-wt --no-track origin/main" ||
+add="git -C $dotclaude worktree add $wt -b probe-222-wt --no-track origin/main"
+vm_claude "With the Bash tool, run exactly: $add" ||
 	fail "worktree session" "claude exited non-zero"
 
 if vm "test -f $wt/CLAUDE.md"; then

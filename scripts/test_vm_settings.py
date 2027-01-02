@@ -267,13 +267,13 @@ class TestVmSettings(unittest.TestCase):
 
         # then
         self.assertEqual(
-            set(filesystem["denyWrite"]),
-            {
+            filesystem["denyWrite"],
+            [
                 f"{d}/{n}"
                 for d in ["~/Documents/code", "~/Documents/code/wts"]
                 for n in ["CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", ".claude"]
-            },
-            "denying a different set of writes than this card decided",
+            ],
+            "denying a different set or order of writes than this card and its hand test expect",
         )
         for path in filesystem["denyWrite"]:
             self.assertIsNone(re.search(r"[*?\[\]]", path), f"skipping {path} as a glob on Linux")

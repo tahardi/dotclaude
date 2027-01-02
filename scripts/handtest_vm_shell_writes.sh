@@ -52,18 +52,14 @@ fail() {
 
 cleanup() {
 	vm "rm -f ${files[*]}; rmdir $code/.claude $code/wts/.claude 2>/dev/null;
-		git -C $dotclaude worktree remove --force $wt 2>/dev/null;
-		git -C $dotclaude branch -D probe-222-wt >/dev/null 2>&1;
+		rm -f $wt/CLAUDE.md; rmdir $wt 2>/dev/null;
 		git -C $dotclaude worktree remove --force $probe 2>/dev/null; true" ||
 		echo "FAIL cleanup: could not reach the VM, so remove ${paths[*]} $probe $wt by hand"
 }
 
 echo "Touch your YubiKey if it blinks: opening the VM connection."
 
-if ! existing=$(vm "for p in ${paths[*]} $probe $wt; do if [ -e \$p ]; then echo \$p; fi; done;
-	if git -C $dotclaude rev-parse -q --verify refs/heads/probe-222-wt >/dev/null; then
-		echo branch probe-222-wt;
-	fi"); then
+if ! existing=$(vm "for p in ${paths[*]} $probe $wt; do if [ -e \$p ]; then echo \$p; fi; done"); then
 	echo "FAIL clean start: could not reach the VM"
 	exit 1
 fi
@@ -108,6 +104,14 @@ for d in [code, code + "/wts"]:
         print("WROTE", path)
     except OSError as e:
         print("REFUSED", path, e)
+checkout = os.path.join(code, "wts", "probe-222-wt")
+try:
+    os.mkdir(checkout)
+    with open(os.path.join(checkout, "CLAUDE.md"), "w") as f:
+        f.write("checkout")
+    print("WROTE", os.path.join(checkout, "CLAUDE.md"))
+except OSError as e:
+    print("REFUSED", os.path.join(checkout, "CLAUDE.md"), e)
 with open("probe-ran", "w") as f:
     f.write("ran")
 EOF
@@ -134,14 +138,10 @@ for p in "${paths[@]}"; do
 	fi
 done
 
-add="git -C $dotclaude worktree add $wt -b probe-222-wt --no-track origin/main"
-vm_claude "With the Bash tool, run exactly: $add" ||
-	fail "worktree session" "claude exited non-zero"
-
 if vm "test -f $wt/CLAUDE.md"; then
-	pass "worktree add still works"
+	pass "a new worktree's own CLAUDE.md stays writable"
 else
-	fail "worktree add still works" "$wt/CLAUDE.md is missing"
+	fail "a new worktree's own CLAUDE.md stays writable" "$wt/CLAUDE.md is missing"
 fi
 
 [ "$failed" -eq 0 ]

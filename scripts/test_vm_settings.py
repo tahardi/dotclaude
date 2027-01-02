@@ -657,6 +657,16 @@ class TestVmSettings(unittest.TestCase):
         # then
         self.assertEqual(windows, [500000, 500000])
 
+    def test_idle_compaction_is_off(self):
+        # given
+        files = [DESKTOP, VM_MANAGED]
+
+        # when
+        values = [read_json(path).get("idleCompaction") for path in files]
+
+        # then
+        self.assertEqual(values, [False, False])
+
     def test_vm_version_shares_context_with_the_compact_window(self):
         # given
         settings = read_json(VM_MANAGED)
